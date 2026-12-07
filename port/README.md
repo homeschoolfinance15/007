@@ -22,7 +22,7 @@ All game-code changes are guarded with `#ifdef TARGET_3DS`. The N64 build is unc
 - The weapon model, watch menu, HUD and sound all work.
 - It runs in the Old 3DS's 64 MB app memory mode with plenty to spare.
 
-**Tested on real hardware:** a blue 2DS running Luma3DS (Old 3DS hardware). The tester reports that it plays well.
+**Testing on real hardware (a 2DS with Luma3DS) is in progress.** Frame rate, sound and controls on hardware have not been confirmed yet.
 
 The bottom screen shows a live readout: fps (current and lowest over 30 s), CPU use by graphics and audio, free memory, and whether sound is on.
 
