@@ -5623,7 +5623,7 @@ s32 loadAnimationFrame(ModelAnimation* anim, s32 frame, ModelSkeleton* unused)
     ret = 0;
     frameSize = anim->unk0E >> 3; // divide by 8
 
-    if (anim->address & 0x80000000) // If animation's address is in RAM
+    if (PORT_ADDR_IS_RAM(anim->address)) // If animation's address is in RAM
     {
         // Load that frame from RAM
         ret = anim->address + (frame * frameSize);

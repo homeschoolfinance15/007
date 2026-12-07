@@ -488,10 +488,59 @@ void stop_recording_ramrom(void)
     }
 }
 
+#if defined(TARGET_3DS)
+/* 3DS port: demo headers come from ROM in N64 byte order. The per-frame
+   input records that follow are all bytes and need nothing. */
+static void portSwapBytes(void *p, int size)
+{
+    u8 *b = p;
+    int i;
+    for (i = 0; i < size / 2; i++)
+    {
+        u8 t = b[i];
+        b[i] = b[size - 1 - i];
+        b[size - 1 - i] = t;
+    }
+}
+
+static void portFixDemoHeader(ramromfilestructure *d)
+{
+    int i;
+    portSwapBytes(&d->randomseed, 8);
+    portSwapBytes(&d->randomizer, 8);
+    portSwapBytes(&d->stagenum, 4);
+    portSwapBytes(&d->difficulty, 4);
+    portSwapBytes(&d->size_cmds, 4);
+    portSwapBytes(&d->savefile.chksum1, 4);
+    portSwapBytes(&d->savefile.chksum2, 4);
+    portSwapBytes(&d->savefile.options, 2);
+    portSwapBytes(&d->totaltime_ms, 4);
+    portSwapBytes(&d->filesize, 4);
+    portSwapBytes(&d->mode, 4);
+    portSwapBytes(&d->slotnum, 4);
+    portSwapBytes(&d->numplayers, 4);
+    portSwapBytes(&d->scenario, 4);
+    portSwapBytes(&d->mpstage_sel, 4);
+    portSwapBytes(&d->gamelength, 4);
+    portSwapBytes(&d->mp_weapon_set, 4);
+    portSwapBytes(&d->aim_option, 4);
+    for (i = 0; i < 4; i++)
+    {
+        portSwapBytes(&d->mp_char[i], 4);
+        portSwapBytes(&d->mp_handi[i], 4);
+        portSwapBytes(&d->mp_contstyle[i], 4);
+        portSwapBytes(&d->mp_flags[i], 4);
+    }
+}
+#endif
+
 void replay_recorded_ramrom_at_address(ramromfilestructure *demofile)
 {
     address_demo_loaded = demofile;
     ptr_active_demofile = romCopyAligned(&ramrom_data_target, address_demo_loaded, sizeof(struct ramromfilestructure));
+#if defined(TARGET_3DS)
+    portFixDemoHeader(ptr_active_demofile);
+#endif
     address_demo_loaded += sizeof(ramromfilestructure);
     g_ramromPlayBackFlag = 1;
     set_solo_and_ptr_briefing(ptr_active_demofile->stagenum);

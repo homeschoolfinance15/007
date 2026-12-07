@@ -252,6 +252,13 @@ void lvInit(void)
     lvl_c_debug_notice_list = 1;
     ptr_font_DL = mempAllocBytesInBank(size, MEMPOOL_PERMANENT);
     romCopy(ptr_font_DL, &_fontdlSegmentRomStart, size);
+#ifdef TARGET_3DS
+    {
+        /* 3DS port: the segment is plain big-endian Gfx commands. */
+        void port_swap32_array(void *data, u32 count);
+        port_swap32_array(ptr_font_DL, (u32)size / 4);
+    }
+#endif
 }
 
 /**
@@ -362,15 +369,21 @@ void lvlStageLoad(s32 stage)
     musicTrack2ApplySeqpVol(VOLUME_MAX);
     musicTrack3ApplySeqpVol(VOLUME_MAX);
     sub_GAME_7F0C1364();
+
     modelmgrSetLevelResetting(TRUE);
+
     set_mt_tex_alloc();
+
 #ifdef VERSION_EU
     bullet_moving_sparks_reset();
 #else
     bullet_sparks_reset_all();
+
 #endif
     texReset();
+
     load_font_tables();
+
 
     /* If title screen, initialize screen and folder setup.
     * Otherwise:
@@ -382,6 +395,7 @@ void lvlStageLoad(s32 stage)
     if (stage == LEVELID_TITLE)
     {
         init_menus_or_reset();
+
     }
     else
     {

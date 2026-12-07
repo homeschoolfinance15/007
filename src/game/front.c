@@ -921,7 +921,13 @@ struct coord3d cast_camera_offset = { 0.0f, 40.0f, 25.0f }; // vec in constructo
 u32 D_8002BAE8 = 0; // unused
 u32 D_8002BAEC = 1; // unused
 
-u16 color_palette_entries_50_percent[] = {1, 0x1F, 0x3C1, 0x3DF, 0x7801, 0x781F, 0x7BC1, 0x7BDF};
+#if defined(TARGET_3DS)
+/* Texture data stays in N64 byte order on the 3DS (the renderer reads it that way). */
+#define TEX16(x) ((u16)((((x) >> 8) & 0xFF) | (((x) & 0xFF) << 8)))
+#else
+#define TEX16(x) (x)
+#endif
+u16 color_palette_entries_50_percent[] = {TEX16(1), TEX16(0x1F), TEX16(0x3C1), TEX16(0x3DF), TEX16(0x7801), TEX16(0x781F), TEX16(0x7BC1), TEX16(0x7BDF)};
 
 
 // forward declarations
@@ -1512,7 +1518,13 @@ Gfx *constructor_menu00_legalscreen(Gfx *DL)
     
     DL = clear_framebuffer_black(DL);
     
+#ifdef TARGET_3DS
+    /* 3DS port: the original reads through the uninitialised pointer below
+       (harmless on the N64, a crash here); the result is always 0. */
+    matrix_4x4_set_lookat_target(&lookatmtx, 0.0f, 0.0f, 4000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f);
+#else
     matrix_4x4_set_lookat_target(&lookatmtx, 0.0f, 0.0f, 4000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, legal_text_ptr->v_pos * 0.0f);
+#endif
     
     renderdata.basemtx = &lookatmtx;
     renderdata.mtxlist = (Mtxf *) dynAllocate(logoinst->obj->numMatrices << 6);
@@ -1540,7 +1552,11 @@ Gfx *constructor_menu00_legalscreen(Gfx *DL)
     DL = microcode_constructor(DL);
     
     legal_text_ptr = legalpage_text_array;
+#ifdef TARGET_3DS
+    legal_text_end = legalpage_text_array + sizeof(legalpage_text_array) / sizeof(legalpage_text_array[0]);
+#else
     legal_text_end = (struct legal_screen_text *)&legalscreen_MRD;
+#endif
     
     do
     {
@@ -2321,7 +2337,18 @@ s32 interface_menu05_fileselect(void)
             DIFFICULTY highestdifficulty;
 
             modelGetXYExtents(walletinst[foldernum], &xmax, &xmin, &ymax, &ymin);
+#ifdef TARGET_3DS
+            {
+                /* The callee reads {min, max} pairs; the N64 build relies on
+                   the stack placing xmax right after xmin (and ymax after ymin). */
+                struct coord2d xrange, yrange;
+                xrange.f[0] = xmin; xrange.f[1] = xmax;
+                yrange.f[0] = ymin; yrange.f[1] = ymax;
+                projectRectCornersTo2D(&folderpositions_camspace[foldernum], &xrange, &yrange, (struct coord2d *)&folderbbox.right, (struct coord2d *)&folderbbox.left);
+            }
+#else
             projectRectCornersTo2D(&folderpositions_camspace[foldernum], &xmin, &ymin, &folderbbox.right, &folderbbox.left);
+#endif
 
             if ((folderbbox.right <= cursor_h_pos)
                 && (cursor_h_pos <= folderbbox.left)
@@ -3348,6 +3375,9 @@ Gfx *constructor_menu07_missionsel(Gfx *DL)
 
     DL = frontAddPreviousTabText(DL);
     DL = frontDrawCursor(DL);
+#ifdef TARGET_3DS
+    return DL; /* MIPS left this in v0 */
+#endif
 }
 
 
@@ -7363,6 +7393,9 @@ Gfx *constructor_menu0D_missioncomplete(Gfx *DL)
     DL = frontAddNextTabText(DL);
     DL = frontAddPreviousTabText(DL);
     DL = frontDrawCursor(DL);
+#ifdef TARGET_3DS
+    return DL; /* MIPS left this in v0 */
+#endif
 }
 
 

@@ -1005,5 +1005,30 @@ extern int		osAsyncGetChars(char *buf);
 }
 #endif
 
+
+#ifdef TARGET_3DS
+/* 3DS port: there are no MIPS address segments; pointers are used as-is. */
+#undef OS_K0_TO_PHYSICAL
+#undef OS_K1_TO_PHYSICAL
+#undef OS_PHYSICAL_TO_K0
+#undef OS_PHYSICAL_TO_K1
+#define OS_K0_TO_PHYSICAL(x) ((u32)(x))
+#define OS_K1_TO_PHYSICAL(x) ((u32)(x))
+#define OS_PHYSICAL_TO_K0(x) ((void *)(x))
+#define OS_PHYSICAL_TO_K1(x) ((void *)(x))
+#endif
+
+/* Port helpers for game code that does its own address arithmetic.
+   PORT_K0: physical address -> CPU pointer.
+   PORT_ADDR_IS_RAM: tells a RAM pointer from a ROM offset (ROM is 12 MB;
+   3DS heap memory starts at 0x08000000). */
+#ifdef TARGET_3DS
+#define PORT_K0(x)           ((u32)(x))
+#define PORT_ADDR_IS_RAM(x)  ((u32)(x) >= 0x04000000)
+#else
+#define PORT_K0(x)           ((x) | 0x80000000)
+#define PORT_ADDR_IS_RAM(x)  ((x) & 0x80000000)
+#endif
+
 #endif /* !_OS_H */
 

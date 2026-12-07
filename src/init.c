@@ -203,7 +203,13 @@ void piStatusRegReset(void)
  */
 void idleproc(void *arg)
 {
+#ifdef TARGET_3DS
+    /* 3DS port: the scheduler idles by itself when every thread is blocked;
+       a spinning idle thread would never give the CPU back. */
+    osStopThread(NULL);
+#else
     for (;;);
+#endif
 }
 
 /**

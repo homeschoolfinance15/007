@@ -3,6 +3,15 @@
 #include "initpathtablelinks.h"
 #include "padhalllv.h"
 
+/* The N64 code keeps this cursor at a negative index of a one-element array,
+   which IDO's stack layout makes another local; GCC treats it as undefined
+   behaviour and traps. The 3DS build uses a real variable. */
+#ifdef TARGET_3DS
+#define GROUP_CURSOR groupCursor3ds
+#else
+#define GROUP_CURSOR validationGroupCursors[-3]
+#endif
+
 
 /**
  * NTSC address 0x7F006890.
@@ -135,13 +144,16 @@ void init_path_table_links(void)
             s32 reverseIndex;
             s32 waypointNum;
             waygroup *validationGroupCursors[1];
+#ifdef TARGET_3DS
+            waygroup *groupCursor3ds;
+#endif
 
             validationGroupIndex = 0;
             validationGroup = groups;
 
             if (validationGroup->neighbours != NULL)
             {
-                validationGroupCursors[-3] = groups;
+                GROUP_CURSOR = groups;
 
                 do
                 {
@@ -231,10 +243,10 @@ void init_path_table_links(void)
                     }
  
                     validationGroupIndex++;
-                    validationGroupCursors[-3]++;
-                    validationGroup = validationGroupCursors[-3];
+                    GROUP_CURSOR++;
+                    validationGroup = GROUP_CURSOR;
                 }
-                while (validationGroupCursors[-3]->neighbours != NULL);
+                while (GROUP_CURSOR->neighbours != NULL);
             }
         }
         if ((waypoints != NULL) && (groups != NULL))

@@ -76,9 +76,13 @@ typedef double                      f64; /* double prec floating point */
     typedef s32 intptr_t;
     typedef s32 ptrdiff_t;
 #else
-    #include <stddef.h>
-    #include <stdint.h>
-    typedef ptrdiff_t ssize_t;
+    /* Ported builds: the repo include/stddef.h shadows the system one, so
+       take the standard types straight from the compiler. */
+    typedef __SIZE_TYPE__    size_t;
+    typedef __PTRDIFF_TYPE__ ptrdiff_t;
+    typedef __PTRDIFF_TYPE__ ssize_t;
+    typedef __UINTPTR_TYPE__ uintptr_t;
+    typedef __INTPTR_TYPE__  intptr_t;
 #endif
 
 #endif /* _ULTRATYPES_H_ */

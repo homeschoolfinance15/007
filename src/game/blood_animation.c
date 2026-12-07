@@ -195,6 +195,15 @@ u8 die_blood_image_1[] = {
 
 u8 die_blood_image_end = 0;
 
+/* The frames end where the data ends. IDO placed die_blood_image_end right
+   after the array; GCC puts a zero variable in BSS, far away, and the decoder
+   then ran on into unrelated data (striped death screen, buffer overflow). */
+#ifdef TARGET_3DS
+#define BLOOD_DATA_END (die_blood_image_1 + sizeof(die_blood_image_1))
+#else
+#define BLOOD_DATA_END (&die_blood_image_end)
+#endif
+
 Gfx *clear_framebuffer_black(Gfx *gdl) 
 {
    gDPSetCycleType(gdl++, G_CYC_FILL);
@@ -223,7 +232,7 @@ s32 die_blood_image_routine(s32 arg0) {
    if (arg0 == 0) {
       g_CurrentPlayer->bloodImgCur = die_blood_image_1;
    } else if (arg0 == 1) {
-      if (g_CurrentPlayer->bloodImgNxt < &die_blood_image_end) {
+      if (g_CurrentPlayer->bloodImgNxt < BLOOD_DATA_END) {
          g_CurrentPlayer->bloodImgCur = g_CurrentPlayer->bloodImgNxt;
       }
    }
@@ -237,7 +246,7 @@ s32 die_blood_image_routine(s32 arg0) {
    sub_GAME_7F01CEEC(g_CurrentPlayer->bloodImgBufPtrArray[g_CurrentPlayer->bloodImgIdx], BLOOD_IMG_WIDTH, g_CurrentPlayer->bloodImgBufPtrArray[g_CurrentPlayer->bloodImgIdx]);
    sub_GAME_7F01CC94(g_CurrentPlayer->bloodImgBufPtrArray[g_CurrentPlayer->bloodImgIdx], BLOOD_IMG_WIDTH * BLOOD_IMG_HEIGHT, g_CurrentPlayer->bloodImgBufPtrArray[g_CurrentPlayer->bloodImgIdx]);
 
-   return (g_CurrentPlayer->bloodImgNxt >= &die_blood_image_end);
+   return (g_CurrentPlayer->bloodImgNxt >= BLOOD_DATA_END);
 }
 
 Gfx *gunbarrelBloodOverlayDL(Gfx *gdl) {

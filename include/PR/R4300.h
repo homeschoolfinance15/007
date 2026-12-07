@@ -450,4 +450,21 @@
 #define	FPCSR_RM_RP	0x00000002	/* round to positive infinity */
 #define	FPCSR_RM_RM	0x00000003	/* round to negative infinity */
 
+
+#ifdef TARGET_3DS
+/* 3DS port: there are no MIPS address segments; pointers are used as-is. */
+#undef K0_TO_K1
+#undef K1_TO_K0
+#undef K0_TO_PHYS
+#undef K1_TO_PHYS
+#undef PHYS_TO_K0
+#undef PHYS_TO_K1
+#define K0_TO_K1(x)   ((u32)(x))
+#define K1_TO_K0(x)   ((u32)(x))
+#define K0_TO_PHYS(x) ((u32)(x))
+#define K1_TO_PHYS(x) ((u32)(x))
+#define PHYS_TO_K0(x) ((u32)(x))
+#define PHYS_TO_K1(x) ((u32)(x))
+#endif
+
 #endif /* __R4300_H */

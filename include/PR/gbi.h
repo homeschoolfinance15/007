@@ -1539,12 +1539,22 @@ typedef union {
 /*
  *  Graphics DMA Packet
  */
+#ifdef TARGET_3DS
+/* Little-endian: bit-fields are allocated from the low bits of each word. */
+typedef struct {
+	unsigned int	len:16;
+	unsigned int	par:8;
+	int		cmd:8;
+	uintptr_t   	addr;
+} Gdma;
+#else
 typedef struct {
 	int		cmd:8;
 	unsigned int	par:8;
 	unsigned int	len:16;
 	uintptr_t   	addr;
 } Gdma;
+#endif
 
 /*
  * Graphics Immediate Mode Packet types
@@ -1678,6 +1688,17 @@ typedef struct {
 		unsigned int	shifts:4;
 } Gsettile;
 
+#ifdef TARGET_3DS
+typedef struct {
+		unsigned int	tl:12;
+		unsigned int	sl:12;
+		int		cmd:8;
+		unsigned int	th:12;
+		unsigned int	sh:12;
+		unsigned int	tile:3;
+		int		pad:5;
+} Gloadtile;
+#else
 typedef struct {
 		int		cmd:8;
 		unsigned int	sl:12;
@@ -1687,6 +1708,7 @@ typedef struct {
 		unsigned int	sh:12;
 		unsigned int	th:12;
 } Gloadtile;
+#endif
 
 typedef Gloadtile Gloadblock;
 
@@ -1738,6 +1760,63 @@ typedef struct {
  * 64-bit systems, only the 'words' member may be accessed; the rest of the
  * structs don't have matching layouts for now.)
  */
+#if !defined(F3D_OLD) && !IS_BIG_ENDIAN && !IS_64_BIT
+/*
+ * Little-endian (3DS) versions of the packets the game reads or writes field
+ * by field. Display-list words keep their N64 values; bitfields are allocated
+ * from the low bit on little-endian CPUs, so the fields of each word are listed in
+ * reverse order.
+ */
+typedef struct {
+	unsigned int	len:16;
+	unsigned int	par:8;
+	int		cmd:8;
+	uintptr_t   	addr;
+} GdmaLE;
+
+typedef struct {
+	unsigned int	w1;	/* flag, v0, v1, v2 from high to low byte; use gTriVertex() */
+} TriWordLE;
+
+typedef struct {
+	int		pad:24;
+	int		cmd:8;
+	TriWordLE	tri;
+} GtriLE;
+
+typedef struct {
+	unsigned int	tl:12;
+	unsigned int	sl:12;
+	int		cmd:8;
+	unsigned int	th:12;
+	unsigned int	sh:12;
+	unsigned int	tile:3;
+	int		pad:5;
+} GloadtileLE;
+#endif
+
+/* Vertex index n (0-2) of a G_TRI1 packet, on either byte order. */
+#if IS_BIG_ENDIAN
+#define gTriVertex(gfx, n) ((gfx)->tri.tri.v[n])
+#else
+#define gTriVertex(gfx, n) (((gfx)->tri.tri.w1 >> (16 - 8 * (n))) & 0xFF)
+#endif
+
+/* Byte i (0-7, N64 order) of a Gfx command viewed as bytes. Each 32-bit word
+   is stored in host order, so on little-endian the bytes of a word reverse. */
+#if IS_BIG_ENDIAN
+#define GFX_BYTE_INDEX(i) (i)
+#else
+#define GFX_BYTE_INDEX(i) ((i) ^ 3)
+#endif
+
+/* Halfword i (0-3, N64 order) of a Gfx command viewed as u16s. */
+#if IS_BIG_ENDIAN
+#define GFX_HALF_INDEX(i) (i)
+#else
+#define GFX_HALF_INDEX(i) ((i) ^ 1)
+#endif
+
 typedef union {
 	Gwords		words;
 #if !defined(F3D_OLD) && IS_BIG_ENDIAN && !IS_64_BIT
@@ -1758,6 +1837,10 @@ typedef union {
 	Gloadtile	loadtile;	/* use for loadblock also, th is dxt */
 	Gsettilesize	settilesize;
 	Gloadtlut	loadtlut;
+#elif !defined(F3D_OLD) && !IS_BIG_ENDIAN && !IS_64_BIT
+	GdmaLE		dma;
+	GtriLE		tri;
+	GloadtileLE	loadtile;
 #endif
 	long long int	force_structure_alignment;
 } Gfx;
@@ -2477,11 +2560,11 @@ typedef union {
         gsSPLoadUcodeEx((uc_start), (uc_dstart), SP_UCODE_DATA_SIZE)
 
 #define	gSPLoadUcodeL(pkt, ucode)					\
-        gSPLoadUcode((pkt), OS_K0_TO_PHYSICAL(&##ucode##TextStart),	\
-		            OS_K0_TO_PHYSICAL(&##ucode##DataStart))
+        gSPLoadUcode((pkt), OS_K0_TO_PHYSICAL(& ucode##TextStart),	\
+		            OS_K0_TO_PHYSICAL(& ucode##DataStart))
 #define	gsSPLoadUcodeL(ucode)						\
-        gsSPLoadUcode(OS_K0_TO_PHYSICAL(&##ucode##TextStart),		\
-		      OS_K0_TO_PHYSICAL(&##ucode##DataStart))
+        gsSPLoadUcode(OS_K0_TO_PHYSICAL(& ucode##TextStart),		\
+		      OS_K0_TO_PHYSICAL(& ucode##DataStart))
 #endif
 
 #ifdef	F3DEX_GBI_2

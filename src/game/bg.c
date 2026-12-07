@@ -21,6 +21,15 @@
 #include "explosion.h"
 #include "bgroomtrans.h"
 
+#ifdef TARGET_3DS
+/* 3DS port: byte-order conversion (port/src/asset_swap.c). */
+void port_fix_bg_header(void *data, u32 size);
+void port_fix_bg_primary(void *data, u32 size);
+void port_fix_bg_vertices(void *data, s32 bytes);
+void port_fix_bg_gdl(void *data, s32 bytes);
+#endif
+
+
 
 #define BG_STACK_SIZE 20
 #define STAGES_MAX 38
@@ -226,12 +235,18 @@ struct levelentry levelinfotable[] = {
 u32 D_8004481C[] = {0x1000100, 0};
 
 //D:80044824
+#ifdef __sgi
 s_specialportal specialportalarray[] = {
     {0x03,
         {0x2C,0x2E,0x32, 0x37,0x3E,0x3F,0x4E, 0x56,0x59,0x5D,0x72, 0x76,0x79,0x7A,0xFF}},
     {0x11,
         {0x00,0x3A,0xFF}}
 };
+#else
+u8 specialportalarray[] = { /* GCC: flat byte stream; struct arrays cannot hold flexible members */
+    0x03, 0x2C, 0x2E, 0x32, 0x37, 0x3E, 0x3F, 0x4E, 0x56, 0x59, 0x5D, 0x72, 0x76, 0x79, 0x7A, 0xFF, 0x11, 0x00, 0x3A, 0xFF
+};
+#endif
 
 /**
  * Bond's current room.
@@ -335,7 +350,11 @@ void sub_GAME_7F0B37EC(void) {
     u32 masked;
 
     ptr = (u8 *)specialportalarray;
+#ifdef __sgi
     end = (u8 *)&g_BgCurrentRoom;
+#else
+    end = specialportalarray + sizeof(specialportalarray); /* do not rely on data layout */
+#endif
 
     do {
         if (levelentry_index == *ptr++) {
@@ -469,6 +488,18 @@ s32 sub_GAME_7F0B39BC(int curroom,int unk1, bbox2d * screensize, s32 next)
     return 0;
 #else
     i = g_BgNumberOfRoomsDrawn;
+#ifdef TARGET_3DS
+    /* The US version has no bound here (EU clamps); a long room list ran
+       off the array and corrupted the BSS after it. */
+    if (i >= 204)   /* size of dword_CODE_bss_8007FFA0 (US) */
+    {
+        static s32 s_reported;
+        void port_tracef(const char *, ...);
+        if (s_reported++ < 4)
+            port_tracef("bg: room list full (%d), room %d dropped", i, curroom);
+        return 0;
+    }
+#endif
     dword_CODE_bss_8007FFA0[i].roomid = curroom;
     dword_CODE_bss_8007FFA0[i].unk1 = unk1;
     dword_CODE_bss_8007FFA0[i].bbox.min.x = screensize->min.x;
@@ -594,6 +625,14 @@ Gfx *sub_GAME_7F0B3C8C(Gfx *gdl)
 #else
     b_min = 99999999;
     b_max = 0;
+#endif
+#ifdef TARGET_3DS
+    {
+        static s32 s_reported;
+        void port_tracef(const char *, ...);
+        if ((g_BgNumberOfRoomsDrawn < 0 || g_BgNumberOfRoomsDrawn > 204) && s_reported++ < 4)
+            port_tracef("bg: rooms drawn %d", g_BgNumberOfRoomsDrawn);
+    }
 #endif
  
     for (j = 0; j < g_BgNumberOfRoomsDrawn; j++)
@@ -817,6 +856,9 @@ void load_bg_file(LEVEL_INDEX levelid)
  
     ptr_bg_data = (s32)header;
     obLoadBGFileBytesAtOffset(levelinfotable[levelentry_index].bg_seg_filename, (u8 *) ptr_bg_data, 0, 0x40);
+#ifdef TARGET_3DS
+    port_fix_bg_header((void *)ptr_bg_data, 0x40);
+#endif
 
     if (((levelid && ptr_bg_data) && levelentry_index));
 
@@ -827,6 +869,9 @@ void load_bg_file(LEVEL_INDEX levelid)
  
     ptr_bg_data = (s32) mempAllocBytesInBank(size, 4);
     obLoadBGFileBytesAtOffset(levelinfotable[levelentry_index].bg_seg_filename, (u8 *) ptr_bg_data, 0, size);
+#ifdef TARGET_3DS
+    port_fix_bg_primary((void *)ptr_bg_data, size);
+#endif
  
     gptr_stan = (s32) _fileNameLoadToBank(levelinfotable[levelentry_index].bg_stan_filename, 2, 0, 4);
  
@@ -2265,6 +2310,9 @@ s32 bgLoadRoomVtxData(s32 roomnum, u8 *dst, s32 len)
     offset = (((u8 *)ptr_bgdata_room_fileposition_list[roomnum].pPointTableBin + ptr_bg_data) - ptr_bg_data) + 0xf1000000;
     obLoadBGFileBytesAtOffset(levelinfotable[levelentry_index].bg_seg_filename, dst + (len - alignedsize), offset, alignedsize);
     result = bgDecompress(dst + (len - alignedsize), dst);
+#ifdef TARGET_3DS
+    port_fix_bg_vertices(dst, result);
+#endif
 
     room->vertices = (Vtx *)dst;
     room->usize_point_index_binary = result;
@@ -2312,6 +2360,9 @@ s32 bgLoadRoomPrimaryGdl(s32 roomnum, u8 *dst, s32 allocsize)
 
     // Decompress from the end-of-buffer location at dst.
     expanded_size = bgDecompress(scratch, dst);
+#ifdef TARGET_3DS
+    port_fix_bg_gdl(dst, expanded_size);
+#endif
 
     /**
      * Copy the decompressed GDL back to the end of the buffer as scratch.
@@ -2377,6 +2428,9 @@ s32 bgLoadRoomSecondaryGdl(s32 roomnum, u8 *dst, s32 allocsize)
 
     // Decompress from the end-of-buffer location at dst.
     expanded_size = bgDecompress(scratch, dst);
+#ifdef TARGET_3DS
+    port_fix_bg_gdl(dst, expanded_size);
+#endif
 
     /**
      * Copy the decompressed GDL back to the end of the buffer as scratch.
@@ -3035,6 +3089,18 @@ bool bgTestRayIntersectsBbox(coord3d *origin, coord3d *dir, s32 *bbox_min, s32 *
 }
 
 
+#ifdef TARGET_3DS
+/* The backward scan for the texture command can stop inside the room's vertex
+   data (a vertex that happens to start with the G_SETTIMG byte). The N64 then
+   reads a harmless garbage texture number through KSEG0; here that address
+   can be unmapped, so treat a non-pointer as "no texture". */
+static s32 port_bg_bad_texcmd(Gfx *tcmd, Gfx *start, s32 roomnum)
+{
+    int port_bad_ptr(const void *p);
+    return port_bad_ptr((void *) (((u32 *) tcmd)[1] - 8));
+}
+#endif
+
 bool bgTestRayIntersectionInRoom(coord3d *from, coord3d *to, coord3d *dir, RoomVtxBatchBounds *point, s32 roomnum, struct HitThing *hitthing)
 {
     Vertex *vtxbase;
@@ -3077,7 +3143,7 @@ bool bgTestRayIntersectionInRoom(coord3d *from, coord3d *to, coord3d *dir, RoomV
 
     gdl = (Gfx *) g_BgRoomInfo[roomnum].ptr_expanded_mapping_info;
     gdl = &gdl[point->gdlindex];
-    vtxoff = ((u8 *) gdl)[1] & 0xf;
+    vtxoff = ((u8 *) gdl)[GFX_BYTE_INDEX(1)] & 0xf;
     temp.vertices = (Vertex *)g_BgRoomInfo[roomnum].vertices;
     vtxbase = (Vertex *)((s32)temp.vertices + (((u32 *)gdl)[1] & 0x00ffffff));
     temp.roominfo = &g_BgRoomInfo[roomnum];
@@ -3097,9 +3163,9 @@ bool bgTestRayIntersectionInRoom(coord3d *from, coord3d *to, coord3d *dir, RoomV
                 bboxMin = D_80044868;
                 bboxMax = D_80044874;
                 score = dist;
-                idx[0] = (((u8 *) gdl)[5] / 10) - vtxoff;
-                idx[1] = (((u8 *) gdl)[6] / 10) - vtxoff;
-                idx[2] = (((u8 *) gdl)[7] / 10) - vtxoff;
+                idx[0] = (((u8 *) gdl)[GFX_BYTE_INDEX(5)] / 10) - vtxoff;
+                idx[1] = (((u8 *) gdl)[GFX_BYTE_INDEX(6)] / 10) - vtxoff;
+                idx[2] = (((u8 *) gdl)[GFX_BYTE_INDEX(7)] / 10) - vtxoff;
                 i = 0;
                 
                 do
@@ -3157,12 +3223,12 @@ bool bgTestRayIntersectionInRoom(coord3d *from, coord3d *to, coord3d *dir, RoomV
                         score = dist;
                         found = 1;
 
-                        if (((*((u8 *) gdl)) != G_SETTIMG) && (dist || vtxbase || 1) && (((Gfx *) local.roominfo->ptr_expanded_mapping_info) < gdl))
+                        if (((((u8 *) gdl)[GFX_BYTE_INDEX(0)]) != G_SETTIMG) && (dist || vtxbase || 1) && (((Gfx *) local.roominfo->ptr_expanded_mapping_info) < gdl))
                         {
                             do
                             {
                                 tcmd--;
-                                if ((*((u8 *) tcmd)) == G_SETTIMG)
+                                if ((((u8 *) tcmd)[GFX_BYTE_INDEX(0)]) == G_SETTIMG)
                                 {
                                     break;
                                 }
@@ -3177,7 +3243,12 @@ bool bgTestRayIntersectionInRoom(coord3d *from, coord3d *to, coord3d *dir, RoomV
                         else
                         {
                             temp.word = ((u32 *) tcmd)[1] - 8;
-                            texnum = *((u16 *) (temp.word | 0x80000000));
+#ifdef TARGET_3DS
+                            if (port_bg_bad_texcmd(tcmd, (Gfx *) local.roominfo->ptr_expanded_mapping_info, roomnum))
+                                texnum = -1;
+                            else
+#endif
+                            texnum = *((u16 *) PORT_K0(temp.word));
                         }
 
                         if (check_if_imageID_is_light(texnum))
@@ -3220,26 +3291,26 @@ bool bgTestRayIntersectionInRoom(coord3d *from, coord3d *to, coord3d *dir, RoomV
                         if (s2 == 0)
                         {
                             idx2[0] = (((u32 *) gdl)[1] & 0xf) - vtxoff;
-                            idx2[1] = (((u32) ((u8 *) gdl)[7]) >> 4) - vtxoff;
+                            idx2[1] = (((u32) ((u8 *) gdl)[GFX_BYTE_INDEX(7)]) >> 4) - vtxoff;
                             idx2[2] = (((u32 *) gdl)[0] & 0xf) - vtxoff;
                         }
                         else if (s2 == 1)
                         {
-                            idx2[0] = (((u8 *) gdl)[6] & 0xf) - vtxoff;
-                            idx2[1] = (((u32) ((u16 *) gdl)[3]) >> 12) - vtxoff;
-                            idx2[2] = (((u32) ((u8 *) gdl)[3]) >> 4) - vtxoff;
+                            idx2[0] = (((u8 *) gdl)[GFX_BYTE_INDEX(6)] & 0xf) - vtxoff;
+                            idx2[1] = (((u32) ((u16 *) gdl)[GFX_HALF_INDEX(3)]) >> 12) - vtxoff;
+                            idx2[2] = (((u32) ((u8 *) gdl)[GFX_BYTE_INDEX(3)]) >> 4) - vtxoff;
                         }
                         else if (s2 == 2)
                         {
-                            idx2[0] = (((u16 *) gdl)[2] & 0xf) - vtxoff;
-                            idx2[1] = (((u32) ((u8 *) gdl)[5]) >> 4) - vtxoff;
-                            idx2[2] = (((u8 *) gdl)[2] & 0xf) - vtxoff;
+                            idx2[0] = (((u16 *) gdl)[GFX_HALF_INDEX(2)] & 0xf) - vtxoff;
+                            idx2[1] = (((u32) ((u8 *) gdl)[GFX_BYTE_INDEX(5)]) >> 4) - vtxoff;
+                            idx2[2] = (((u8 *) gdl)[GFX_BYTE_INDEX(2)] & 0xf) - vtxoff;
                         }
                         else
                         {
-                            idx2[0] = (((u8 *) gdl)[4] & 0xf) - vtxoff;
+                            idx2[0] = (((u8 *) gdl)[GFX_BYTE_INDEX(4)] & 0xf) - vtxoff;
                             idx2[1] = (((u32 *) gdl)[1] >> 28) - vtxoff;
-                            idx2[2] = (((u32) ((u16 *) gdl)[1]) >> 12) - vtxoff;
+                            idx2[2] = (((u32) ((u16 *) gdl)[GFX_HALF_INDEX(1)]) >> 12) - vtxoff;
                         }
 
                         i = 0;
@@ -3295,12 +3366,12 @@ bool bgTestRayIntersectionInRoom(coord3d *from, coord3d *to, coord3d *dir, RoomV
                                 score = dist;
                                 found = 1;
 
-                                if (((*((u8 *) gdl)) != G_SETTIMG) && (dist || vtxbase || 1) && (((Gfx *) local.roominfo->ptr_expanded_mapping_info) < gdl))
+                                if (((((u8 *) gdl)[GFX_BYTE_INDEX(0)]) != G_SETTIMG) && (dist || vtxbase || 1) && (((Gfx *) local.roominfo->ptr_expanded_mapping_info) < gdl))
                                 {
                                     do
                                     {
                                         tcmd--;
-                                        if ((*((u8 *) tcmd)) == G_SETTIMG)
+                                        if ((((u8 *) tcmd)[GFX_BYTE_INDEX(0)]) == G_SETTIMG)
                                         {
                                             break;
                                         }
@@ -3315,7 +3386,12 @@ bool bgTestRayIntersectionInRoom(coord3d *from, coord3d *to, coord3d *dir, RoomV
                                 else
                                 {
                                     temp.word = ((u32 *) tcmd)[1] - 8;
-                                    texnum = *((u16 *) (temp.word | 0x80000000));
+#ifdef TARGET_3DS
+                                    if (port_bg_bad_texcmd(tcmd, (Gfx *) local.roominfo->ptr_expanded_mapping_info, roomnum))
+                                        texnum = -1;
+                                    else
+#endif
+                                    texnum = *((u16 *) PORT_K0(temp.word));
                                 }
 
                                 if (check_if_imageID_is_light(texnum))
@@ -4823,6 +4899,22 @@ void sub_GAME_7F0B96CC(s32 portalnum, f32 *out)
     f32 dot;
     s32 i;
 
+#ifdef TARGET_3DS
+    {
+        int port_bad_ptr(const void *);
+        void port_tracef(const char *, ...);
+        static s32 s_reported;
+        if (portalnum < 0 || g_BgPortals == NULL || port_bad_ptr(g_BgPortals[portalnum].offset_portal))
+        {
+            if (s_reported++ < 6)
+                port_tracef("bg: bad portal %d from %08x", portalnum, (u32)__builtin_return_address(0));
+            for (i = 0; i < 5; i++)
+                out[i] = 0.0f;
+            return;
+        }
+    }
+#endif
+
     for (i = 0; i < 3; i++)
     {
         sp6c[i] = (&g_BgPortals[portalnum].offset_portal->point)[0].f[i] - (&g_BgPortals[portalnum].offset_portal->point)[1].f[i];
@@ -5107,7 +5199,11 @@ s32 bgGetPortalBetweenRooms(s32 room1, s32 room2, coord3d *arg2, coord3d *arg3)
     s32 portalIndex = -1;
 
     #ifndef DEBUG
+        #ifdef __sgi
         #define osSyncPrintf(x)
+        #else
+        #define osSyncPrintf(...) /* IDO ignores extra macro args; GCC needs varargs */
+        #endif
     #endif
 
     for (i = 0; g_BgPortals[i].offset_portal != NULL; i++)

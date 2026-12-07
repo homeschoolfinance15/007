@@ -11,6 +11,14 @@
 #include <PR/libaudio.h>
 #include <assets/oddtextures.h>
 #include <bondgame.h>
+
+/* Byte k of a display-list command as laid out big-endian (the port keeps
+   Gfx words in host order). */
+#ifdef TARGET_3DS
+#define GDLB(k) (((u8 *) gdl)[(k) ^ 3])
+#else
+#define GDLB(k) (((u8 *) gdl)[k])
+#endif
 #include <boss.h>
 #include <limits.h>
 #include <music.h>
@@ -50,6 +58,11 @@
 #include "tex.h"
 #include "textrelated.h"
 #include "vtxstore.h"
+#ifndef __sgi
+/* GCC: called before they are defined; IDO accepted the implicit declaration. */
+s32 get_ammo_type_for_weapon(ITEM_IDS weapon);
+s32 check_cur_player_ammo_amount_in_inventory(AMMOTYPE type);
+#endif
 
 
 #if defined(VERSION_JP) || defined(VERSION_EU)
@@ -884,7 +897,21 @@ void sub_GAME_7F040BA0(ObjectRecord *obj, coord3d *pos, Mtxf *arg2, StandTile *s
 
 void objFreeEmbedmentOrProjectile(PropRecord *prop)
 {
-    ObjectRecord *obj = prop->obj;
+    ObjectRecord *obj;
+#ifdef TARGET_3DS
+    {
+        int port_bad_ptr(const void *);
+        void port_tracef(const char *, ...);
+        static s32 s_reported;
+        if (port_bad_ptr(prop) || port_bad_ptr(prop->obj))
+        {
+            if (s_reported++ < 6)
+                port_tracef("objFreeEmbedmentOrProjectile: bad prop %08x from %08x", (u32)prop, (u32)__builtin_return_address(0));
+            return;
+        }
+    }
+#endif
+    obj = prop->obj;
     if (obj->runtime_bitflags & RUNTIMEBITFLAG_EMBEDDED)
     {
         if (obj->embedment)
@@ -921,6 +948,19 @@ void objFreeEmbedmentOrProjectile(PropRecord *prop)
 void objFree(ObjectRecord* obj, s32 freeprop, s32 canregen)
 {
     PropRecord *child;
+#ifdef TARGET_3DS
+    {
+        int port_bad_ptr(const void *);
+        void port_tracef(const char *, ...);
+        static s32 s_reported;
+        if (port_bad_ptr(obj) || (obj->prop != NULL && port_bad_ptr(obj->prop)))
+        {
+            if (s_reported++ < 6)
+                port_tracef("objFree: bad obj %08x from %08x", (u32)obj, (u32)__builtin_return_address(0));
+            return;
+        }
+    }
+#endif
 
     if (obj->type == PROPDEF_AUTOGUN)
     {
@@ -8451,7 +8491,11 @@ bool bgTestHitOnObj(coord3d *arg0, coord3d *arg1, coord3d *arg2, Gfx *gdl, Gfx *
 
     while (1)
     {
+#ifdef TARGET_3DS
+        op = (s8)GDLB(0);
+#else
         op = *((s8 *) gdl);
+#endif
         if (op == (s8)G_ENDDL)
         {
             if (gdl2 == 0)
@@ -8471,7 +8515,7 @@ bool bgTestHitOnObj(coord3d *arg0, coord3d *arg1, coord3d *arg2, Gfx *gdl, Gfx *
 
         if (op == G_VTX)
         {
-            op = ((u8 *) gdl)[1] & 0xf;
+            op = GDLB(1) & 0xf;
             padC = ((u32 *) gdl)[1] & 0x00ffffff;
             vtxbase = (Vertex *) ((((s32) vertices) + padC) - (op << 4));
             gdl++;
@@ -8484,9 +8528,9 @@ bool bgTestHitOnObj(coord3d *arg0, coord3d *arg1, coord3d *arg2, Gfx *gdl, Gfx *
             bboxMin = D_8003204C;
             bboxMax = D_80032058;
 
-            idx[0] = ((u8 *) gdl)[5] / 10;
-            idx[1] = ((u8 *) gdl)[6] / 10;
-            idx[2] = ((u8 *) gdl)[7] / 10;
+            idx[0] = GDLB(5) / 10;
+            idx[1] = GDLB(6) / 10;
+            idx[2] = GDLB(7) / 10;
 
             for (i = 0; i < 3; i++)
             {
@@ -8530,13 +8574,13 @@ bool bgTestHitOnObj(coord3d *arg0, coord3d *arg1, coord3d *arg2, Gfx *gdl, Gfx *
                     dy = (f32) (((s32) hitbuf.hitpos.y) - ((s32) arg0->y));
                     dz = (f32) (((s32) hitbuf.hitpos.z) - ((s32) arg0->z));
                     tcmd = gdl;
-                    if (((*((u8 *) gdl)) != 253) && (cmdStart < gdl))
+                    if (((((u8 *) gdl)[GFX_BYTE_INDEX(0)]) != 253) && (cmdStart < gdl))
                     {
                         do
                         {
                             tcmd--;
 
-                            if ((*((u8 *) tcmd)) == 253)
+                            if ((((u8 *) tcmd)[GFX_BYTE_INDEX(0)]) == 253)
                             {
                                 break;
                             }
@@ -8551,7 +8595,7 @@ bool bgTestHitOnObj(coord3d *arg0, coord3d *arg1, coord3d *arg2, Gfx *gdl, Gfx *
                     else
                     {
                         padC = ((u32 *) tcmd)[1] - 8;
-                        texnum = *((u16 *) (padC | 0x80000000));
+                        texnum = *((u16 *) PORT_K0(padC));
                     }
 
                     d = ((dx * dx) + (dy * dy)) + (dz * dz);
@@ -8587,26 +8631,26 @@ bool bgTestHitOnObj(coord3d *arg0, coord3d *arg1, coord3d *arg2, Gfx *gdl, Gfx *
                 if (s2 == 0)
                 {
                     idx2[0] = ((u32 *) gdl)[1] & 0xf;
-                    idx2[1] = ((u32) ((u8 *) gdl)[7]) >> 4;
+                    idx2[1] = ((u32) GDLB(7)) >> 4;
                     idx2[2] = ((u32 *) gdl)[0] & 0xf;
                 }
                 else if (s2 == 1)
                 {
-                    idx2[0] = ((u8 *) gdl)[6] & 0xf;
-                    idx2[1] = ((u32) ((u16 *) gdl)[3]) >> 12;
-                    idx2[2] = ((u32) ((u8 *) gdl)[3]) >> 4;
+                    idx2[0] = GDLB(6) & 0xf;
+                    idx2[1] = ((u32) ((u16 *) gdl)[GFX_HALF_INDEX(3)]) >> 12;
+                    idx2[2] = ((u32) GDLB(3)) >> 4;
                 }
                 else if (s2 == 2)
                 {
-                    idx2[0] = ((u16 *) gdl)[2] & 0xf;
-                    idx2[1] = ((u32) ((u8 *) gdl)[5]) >> 4;
-                    idx2[2] = ((u8 *) gdl)[2] & 0xf;
+                    idx2[0] = ((u16 *) gdl)[GFX_HALF_INDEX(2)] & 0xf;
+                    idx2[1] = ((u32) GDLB(5)) >> 4;
+                    idx2[2] = GDLB(2) & 0xf;
                 }
                 else
                 {
-                    idx2[0] = ((u8 *) gdl)[4] & 0xf;
+                    idx2[0] = GDLB(4) & 0xf;
                     idx2[1] = ((u32 *) gdl)[1] >> 28;
-                    idx2[2] = ((u32) ((u16 *) gdl)[1]) >> 12;
+                    idx2[2] = ((u32) ((u16 *) gdl)[GFX_HALF_INDEX(1)]) >> 12;
                 }
 
                 for (i = 0; i < 3; i++)
@@ -8652,12 +8696,12 @@ bool bgTestHitOnObj(coord3d *arg0, coord3d *arg1, coord3d *arg2, Gfx *gdl, Gfx *
                         dz = (f32) (((s32) hitbuf.hitpos.z) - ((s32) arg0->z));
                         tcmd = gdl;
 
-                        if (((*((u8 *) gdl)) != G_SETTIMG) && (cmdStart < gdl))
+                        if (((((u8 *) gdl)[GFX_BYTE_INDEX(0)]) != G_SETTIMG) && (cmdStart < gdl))
                         {
                             do
                             {
                                 tcmd--;
-                                if ((*((u8 *) tcmd)) == G_SETTIMG)
+                                if ((((u8 *) tcmd)[GFX_BYTE_INDEX(0)]) == G_SETTIMG)
                                 {
                                     break;
                                 }
@@ -8672,7 +8716,7 @@ bool bgTestHitOnObj(coord3d *arg0, coord3d *arg1, coord3d *arg2, Gfx *gdl, Gfx *
                         else
                         {
                             padC = ((u32 *) tcmd)[1] - 8;
-                            texnum = *((u16 *) (padC | 0x80000000));
+                            texnum = *((u16 *) PORT_K0(padC));
                         }
 
                         d = ((dx * dx) + (dy * dy)) + (dz * dz);
@@ -9566,7 +9610,11 @@ void objHit(ShotData *shotdata, BulletHit *hit)
             }
             else
             {
+#ifdef TARGET_3DS
+                impact_sounds = g_HitTypeSounds[g_Textures[texturenum].hitTexture];
+#else
                 impact_sounds = g_HitTypeSounds[((u8 *)&g_Textures[texturenum])[0] & 0x0f];
+#endif
             }
 
             thing2_index = randomGetNext() % impact_sounds->thing2_len;

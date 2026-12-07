@@ -467,7 +467,11 @@ Gfx *chrpropsRenderPass(Gfx *gdl, s32 roomid, s32 renderpass)
     s32 i;
     s32* rp;
     s32 unused2;
+#ifdef TARGET_3DS
+    s32 sp48[8];   /* up to 7 rooms plus the -1 end (prop->rooms runs into unk30) */
+#else
     s32 sp48[PROPRECORD_STAN_ROOM_LEN];
+#endif
     s32 unused3;
     s32 unused4;
 
@@ -1118,7 +1122,11 @@ void chraiDefaultWeaponFireHandler(s32 hand)
             }
             else
             {
+#ifdef TARGET_3DS
+                impact_sounds = g_HitTypeSounds[g_Textures[bghit.texturenum].hitTexture];
+#else
                 impact_sounds = g_HitTypeSounds[((u8 *) (&g_Textures[bghit.texturenum]))[0] & 0xf];
+#endif
             }
 
             if (createSpark)
@@ -1151,7 +1159,11 @@ void chraiDefaultWeaponFireHandler(s32 hand)
             {
                 recall_joy2_hits_edit_flag(shotdata.weapon, finalpos, besttexture);
 
+#ifdef TARGET_3DS
+                if ((g_Textures[besttexture].hitTexture != 5) && (g_Textures[besttexture].hitTexture != 6))
+#else
                 if (((0xf & ((u8 *) g_Textures)[besttexture * 8]) != 5) && ((((u8 *) g_Textures)[besttexture * 8] & 0xf) != 6))
+#endif
                 {
                     rooms[0] = bestroom;
                     rooms[1] = 255;

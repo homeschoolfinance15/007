@@ -122,7 +122,10 @@ typedef enum NAME \
   */IF(NOT(IS_EMPTY(af)))(NAME ## _ ## af = 1 << 31)                   /*\
 */} NAME;
 #else
+     /* Non-IDO compilers cannot run the macro above; the enums come pre-expanded
+        from port/include/port_bitflags.h (see port/tools/gen_bitflags.py). */
 #    define BITFLAG(...)
+#    include "port_bitflags.h"
 #endif
 
 #pragma endregion
@@ -1770,6 +1773,11 @@ typedef enum LEVEL_SOLO_SEQUENCE
     SP_LEVEL_AZTEC,
     SP_LEVEL_EGYPT,    // 19
     SP_LEVEL_MAX       // 20
+#ifdef TARGET_3DS
+    /* Makes the enum signed, as on the N64 (GCC makes enums without
+       negative values unsigned, so "levelid >= SP_LEVEL_DAM" never ends). */
+    , SP_LEVEL_SIGNED_3DS = -1
+#endif
 } LEVEL_SOLO_SEQUENCE;
 
 typedef enum LEVEL_INDEX
@@ -3022,6 +3030,9 @@ enum CCRMLUT
         BODY_Male_Pierce_Bond_Tuxedo,
         BODY_Natalya_Jungle_Fatigues,
         BODIES_MAX
+#ifdef TARGET_3DS
+        , BODIES_SIGNED_3DS = -1   /* keep the enum signed, as on the N64 */
+#endif
     } BODIES;
     
     typedef enum GENDER
@@ -3082,8 +3093,13 @@ enum CCRMLUT
         HEAD_COUNT        = HEAD_END - HEAD_START,         // Total number of heads
         HEAD_MALE_COUNT   = HEAD_F_START - HEAD_START,     // Total number of usable randon male heads
         HEAD_FEMALE_COUNT = HEAD_BOND_START - HEAD_F_START, // Total number of usable randon female heads
+#ifdef TARGET_3DS
+        HEAD_FIXED        = -1,    /* 0xFFFFFFFF: GCC would make the enum unsigned */
+        HEAD_RANDOM       = -97    /* 0xFFFFFF9F */
+#else
         HEAD_FIXED        = 0xFFFFFFFF,
         HEAD_RANDOM       = 0xFFFFFF9F
+#endif
     } HEADS;
 
     //Canonical name and style "ai_destroyobj 2 : (def->obj == PROP_ELVIS_SAUCER)\n"
@@ -3430,6 +3446,9 @@ enum CCRMLUT
         PROP_CHRTESTTUBE,         /* Glass Test Tube                                                    */
         PROP_BOLLARD,             /* Bollard                                                            */
         PROP_MAX
+#ifdef TARGET_3DS
+        , PROP_SIGNED_3DS = -1   /* keep the enum signed, as on the N64 */
+#endif
     } PROP;
 #ifdef AIPARSE
     char *PROP_ToString[] = {
@@ -4711,7 +4730,7 @@ typedef enum PROJECTILES
  * @param NUMJOINTS: (Optional Integer) Number of Joints
  */
 #define New_ModelSkeleton(NAME, SKELSIZE, HASNAMES, NUMJOINTS) \
-    ModelSkeleton SKELETON(##NAME##) = {                   \
+    ModelSkeleton SKELETON( NAME ) = {                   \
     IF_ELSE(IS_EMPTY(NUMJOINTS))                           \
     (                                                      \
         sizeof(JOINTLIST(NAME))/sizeof(ModelJoint)         \
@@ -4720,7 +4739,7 @@ typedef enum PROJECTILES
         NUMJOINTS                                          \
     ),                                                     \
     0,                                                     \
-    JOINTLIST(##NAME##),                                   \
+    JOINTLIST( NAME ),                                   \
     SKELSIZE,                                              \
     0                                                      \
     IF(AND(DEFINED(DEBUG), BOOL(HASNAMES)))                \
@@ -4729,7 +4748,7 @@ typedef enum PROJECTILES
     )                                                      \
     };
 
-#define MODELSKELETON(NAME, NUMJOINTS, SKELSIZE) ModelSkeleton SKELETON( ## NAME ## ) = {NUMJOINTS, 0, JOINTLIST( ## NAME ## ), SKELSIZE, 0};
+#define MODELSKELETON(NAME, NUMJOINTS, SKELSIZE) ModelSkeleton SKELETON( NAME ) = {NUMJOINTS, 0, JOINTLIST( NAME ), SKELSIZE, 0};
 
 
 /**
@@ -4754,7 +4773,7 @@ typedef enum PROJECTILES
     (                                                                                                                                        \
         ROOTNODE             /* Never Used */                                                                                                \
     ),                                                                                                                                       \
-    & ## SKELETON(SKELETONNAME),                                                                                                             \
+    & SKELETON(SKELETONNAME),                                                                                                             \
     IF_ELSE(IS_EMPTY(SWITCHES))                                                                                                              \
     (                                                                                                                                        \
         0                                                                                                                                    \
@@ -4809,18 +4828,19 @@ typedef enum PROJECTILES
 #endif
 
 #define CHRFILERECORD(NAME, SCALE, OFFSET, HASHEAD, ISMALE) \
-    {&##NAME##_header, STR(C##NAME##Z), SCALE, OFFSET, HASHEAD, ISMALE},
+    {& NAME##_header, STR(C##NAME##Z), SCALE, OFFSET, HASHEAD, ISMALE},
 
-#define GUNSTATS(NAME) & ## NAME ## _stats
+#define GUNSTATS(NAME) & NAME ## _stats
 #define GUNFILERECORD(NAME, NOMODEL, STATS, UPPERTEXTID, LOWERTEXTID, POSX, POSY, POSZ, XROT, YROT, WOCTEXT, EQUIPTEXT, EQUIPX, EQUIPY, EQUIPZ) \
-    { & ## NAME ## _header,STR(G## NAME ##Z), NOMODEL, STATS, UPPERTEXTID, LOWERTEXTID, POSX, POSY, POSZ, XROT, YROT, WOCTEXT, EQUIPTEXT, EQUIPX, EQUIPY, EQUIPZ},
+    { & NAME ## _header,STR(G## NAME ##Z), NOMODEL, STATS, UPPERTEXTID, LOWERTEXTID, POSX, POSY, POSZ, XROT, YROT, WOCTEXT, EQUIPTEXT, EQUIPX, EQUIPY, EQUIPZ},
 #define SUIT_LFRECORD(NAME, NOMODEL, STATS, UPPERTEXTID, LOWERTEXTID, POSX, POSY, POSZ, XROT, YROT, WOCTEXT, EQUIPTEXT, EQUIPX, EQUIPY, EQUIPZ) \
-    { & ## NAME ## _header,STR(C## NAME ##Z), NOMODEL, STATS, UPPERTEXTID, LOWERTEXTID, POSX, POSY, POSZ, XROT, YROT, WOCTEXT, EQUIPTEXT, EQUIPX, EQUIPY, EQUIPZ},
+    { & NAME ## _header,STR(C## NAME ##Z), NOMODEL, STATS, UPPERTEXTID, LOWERTEXTID, POSX, POSY, POSZ, XROT, YROT, WOCTEXT, EQUIPTEXT, EQUIPX, EQUIPY, EQUIPZ},
 /**
  * Define a New Item Record
  * @param NAME:  Name of Model
  * @param SCALE: (Optional float) Scale of Model
  */
+#ifdef __sgi
 #define PROPFILERECORD(NAME, SCALE)        \
     {&NAME ## _header, STR(P ## NAME ##Z), \
     IF_ELSE(IS_EMPTY(SCALE))               \
@@ -4831,6 +4851,14 @@ typedef enum PROJECTILES
         SCALE                              \
     )                                      \
 },
+#else
+/* GCC cannot paste a float literal into a token, so pick the optional SCALE
+   (default 0.1) with __VA_OPT__ instead of IS_EMPTY. */
+#define PORT_FIRST_ARG(a, ...) a
+#define PORT_OR_DEFAULT(def, ...) PORT_FIRST_ARG(__VA_ARGS__ __VA_OPT__(,) def)
+#define PROPFILERECORD(NAME, ...) \
+    {&NAME ## _header, STR(P ## NAME ##Z), PORT_OR_DEFAULT(0.1, __VA_ARGS__)},
+#endif
 
 #define forever for (;;)
 

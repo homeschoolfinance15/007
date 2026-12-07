@@ -600,6 +600,12 @@ extern u32 _instrumentstblSegmentRomStart;
 extern u32 _instrumentsctlSegmentRomStart;
 extern u32 _musicsampletblSegmentRomStart;
 
+#ifdef TARGET_3DS
+/* 3DS port: byte-order conversion (port/src/asset_swap.c). */
+void port_fix_bank_file(void *file, u32 size);
+void port_fix_seq_table(void *table, int count_only);
+#endif
+
 /**
  * 75F0	700069F0
  * Patch the file so that offsets are pointers.
@@ -666,6 +672,9 @@ void musicSeqPlayerInit(void)
 
         sfxBank = alHeapAlloc(&g_musicHeap, 1, size);
         romCopy(sfxBank, &_sfxctlSegmentRomStart, size);
+#ifdef TARGET_3DS
+        port_fix_bank_file(sfxBank, size);
+#endif
         alBnkfNew(sfxBank, (u8 *)&_sfxtblSegmentRomStart);
         g_musicSfxBufferPtr = sfxBank->bankArray[0];
     }
@@ -676,6 +685,9 @@ void musicSeqPlayerInit(void)
 
         instrumentBank = alHeapAlloc(&g_musicHeap, 1, size);
         romCopy(instrumentBank, &_instrumentsctlSegmentRomStart, size);
+#ifdef TARGET_3DS
+        port_fix_bank_file(instrumentBank, size);
+#endif
         alBnkfNew(instrumentBank, (u8 *)&_instrumentstblSegmentRomStart);
         g_musicInstrumentBufferPtr = instrumentBank->bankArray[0];
     }
@@ -686,10 +698,16 @@ void musicSeqPlayerInit(void)
     size = 0x10;
     g_musicDataTable = alHeapAlloc(&g_musicHeap, 1, size);
     romCopy(g_musicDataTable, (void *)tblSegmentRomStartAddress, size);
+#ifdef TARGET_3DS
+    port_fix_seq_table(g_musicDataTable, 1);
+#endif
 
     tblSegmentSize = (sizeof(RareALSeqData) * g_musicDataTable->seqCount) + 4;
     g_musicDataTable = alHeapAlloc(&g_musicHeap, 1, tblSegmentSize);
     romCopy(g_musicDataTable, (void *)tblSegmentRomStartAddress, ALIGN16_a(tblSegmentSize));
+#ifdef TARGET_3DS
+    port_fix_seq_table(g_musicDataTable, 0);
+#endif
 
     // end auReadSeqFileHeader
 
@@ -796,7 +814,13 @@ void musicTrack1Play(s32 track)
     u8 *temp_a0;
     void *romAddress;
     u32 t3;
+#ifdef TARGET_3DS
+    /* 3DS port: decompressdata builds its tables in 0x2100 bytes (like the
+       other callers give it); one struct huft overruns into the stack frame. */
+    u64 hlist[0x2100 / 8];
+#else
     struct huft hlist;
+#endif
 
     if (g_sndBootswitchSound)
     {
@@ -829,7 +853,11 @@ void musicTrack1Play(s32 track)
     temp_a0 = (u8*)((t3 + (s32)thing.seqData) - trackSizeBytes);
 
     romCopy(temp_a0, romAddress, trackSizeBytes);
+    #ifdef TARGET_3DS
+    decompressdata(temp_a0, thing.seqData, (struct huft *)hlist);
+#else
     decompressdata(temp_a0, thing.seqData, &hlist);
+#endif
 
     alCSeqNew(&g_musicXTrack1Seq, g_musicXTrack1SeqData);
     alCSPSetSeq(g_musicXTrack1SeqPlayer, &g_musicXTrack1Seq);
@@ -985,7 +1013,13 @@ void musicTrack2Play(s32 track)
     u8 *temp_a0;
     void *romAddress;
     u32 t3;
+#ifdef TARGET_3DS
+    /* 3DS port: decompressdata builds its tables in 0x2100 bytes (like the
+       other callers give it); one struct huft overruns into the stack frame. */
+    u64 hlist[0x2100 / 8];
+#else
     struct huft hlist;
+#endif
 
     if (g_sndBootswitchSound)
     {
@@ -1018,7 +1052,11 @@ void musicTrack2Play(s32 track)
     temp_a0 = (u8*)((t3 + (s32)thing.seqData) - trackSizeBytes);
 
     romCopy(temp_a0, romAddress, trackSizeBytes);
+    #ifdef TARGET_3DS
+    decompressdata(temp_a0, thing.seqData, (struct huft *)hlist);
+#else
     decompressdata(temp_a0, thing.seqData, &hlist);
+#endif
 
     alCSeqNew(&g_musicXTrack2Seq, g_musicXTrack2SeqData);
     alCSPSetSeq(g_musicXTrack2SeqPlayer, &g_musicXTrack2Seq);
@@ -1174,7 +1212,13 @@ void musicTrack3Play(s32 track)
     u8 *temp_a0;
     void *romAddress;
     u32 t3;
+#ifdef TARGET_3DS
+    /* 3DS port: decompressdata builds its tables in 0x2100 bytes (like the
+       other callers give it); one struct huft overruns into the stack frame. */
+    u64 hlist[0x2100 / 8];
+#else
     struct huft hlist;
+#endif
 
     if (g_sndBootswitchSound)
     {
@@ -1207,7 +1251,11 @@ void musicTrack3Play(s32 track)
     temp_a0 = (u8*)((t3 + (s32)thing.seqData) - trackSizeBytes);
 
     romCopy(temp_a0, romAddress, trackSizeBytes);
+    #ifdef TARGET_3DS
+    decompressdata(temp_a0, thing.seqData, (struct huft *)hlist);
+#else
     decompressdata(temp_a0, thing.seqData, &hlist);
+#endif
 
     alCSeqNew(&g_musicXTrack3Seq, g_musicXTrack3SeqData);
     alCSPSetSeq(g_musicXTrack3SeqPlayer, &g_musicXTrack3Seq);

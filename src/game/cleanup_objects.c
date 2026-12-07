@@ -6,6 +6,14 @@
 #include "cleanup_objects.h"
 #include "loadobjectmodel.h"
 
+/* The record type is the fourth byte of the header. On the N64 that is the
+   low byte of the first word; the 3DS keeps the header as its fields. */
+#ifdef TARGET_3DS
+#define PDEF_TYPE(p) (((PropDefHeaderRecord *)(p))->type)
+#else
+#define PDEF_TYPE(p) ((u8)(p)[0])
+#endif
+
 
 void cleanupObjects(s32 stage)
 {
@@ -13,9 +21,9 @@ void cleanupObjects(s32 stage)
     
     if (obj)
     {
-        while ((u8)obj[0] != PROPDEF_END)
+        while (PDEF_TYPE(obj) != PROPDEF_END)
         {
-            switch ((u8)obj[0])
+            switch (PDEF_TYPE(obj))
             {
                 case PROPDEF_DOOR:
                 case PROPDEF_PROP:

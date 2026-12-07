@@ -1064,7 +1064,11 @@ void bondviewCalcIntroSwirlCamera(s32 index, f32 time, coord3d *pos, coord3d *lo
 {
     struct SetupIntroSwirl *base;
     struct SetupIntroSwirl *loopbase;
+#ifdef TARGET_3DS
+    f32 pointbuf[12];   /* four 3D spline points are written and read (0-11) */
+#else
     f32 pointbuf[10];
+#endif
     struct SetupIntroSwirl *swirl;
     f32 frac;
     f32 *dst;
@@ -10134,7 +10138,11 @@ s32 playerTick(PropRecord *prop)
     s32 ret;
     s32 sub;
     PropRecord *leftprop;
+#ifdef TARGET_3DS
+    f32 mtx[16];   /* a full 4x4 matrix is written here; IDO's frame padding hid the overrun */
+#else
     f32 mtx[15];
+#endif
     s32 tailret;
     s32 anim;
     f32 angle;

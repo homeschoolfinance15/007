@@ -24,6 +24,14 @@ typedef union
 	double	d;
 } du;
 
+/* Initialiser for a du from its high and low words. On a little-endian CPU
+   (the 3DS port) the low word comes first in memory. */
+#ifdef TARGET_3DS
+#define DU_INIT(hi, lo) { lo, hi }
+#else
+#define DU_INIT(hi, lo) { hi, lo }
+#endif
+
 typedef union
 {
 	unsigned int	i;

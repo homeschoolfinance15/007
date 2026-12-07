@@ -359,7 +359,12 @@ void amCreateAudioManager(ALSynConfig* alconf)
 
     if (alconf->fxType == AL_FX_CUSTOM)
     {
+#ifdef __sgi
         s32 sp48[CUSTOM_FX_SECTION_COUNT * CUSTOM_FX_SECTION_SIZE + 2] = CUSTOM_FX_PARAMS_N;
+#else
+        s32 sp48[CUSTOM_FX_SECTION_COUNT * CUSTOM_FX_SECTION_SIZE + 2];
+        __builtin_memcpy(sp48, CUSTOM_FX_PARAMS_N, sizeof(sp48)); /* GCC: no array copy-init */
+#endif
         alconf->params = sp48;
         alInit(&g_AudioManager.g, alconf);
     }

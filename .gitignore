@@ -112,3 +112,18 @@ assets/obseg/em/data/under.seg
 scripts/local/
 scripts/make/local/
 scripts/__pycache__/generate_prop_model_c.cpython-310.pyc
+
+# 3DS port scratch output
+port/errs/
+port/*.log
+*.log
+port/gen/
+port/obj/
+port/obj_ultra/
+port/obj_port/
+# The ROM goes in port/pkg/romfs/rom/game.z64 and must never be committed.
+port/pkg/romfs/
+__pycache__/
+port/out/
+port/test/le/
+port/test/out/

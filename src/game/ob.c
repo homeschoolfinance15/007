@@ -33,6 +33,11 @@ s32 file_entry_max = OBJ_INDEX_END;
 
 
 
+#ifdef TARGET_3DS
+/* 3DS port: byte-order conversion of loaded files (port/src/asset_swap.c). */
+void port_fix_loaded_file(const char *name, void *data, u32 size);
+#endif
+
 void load_resource(u8 *ptrdata, s32 bytes,  fileentry *srcfile,  resource_lookup_data_entry *lookupdata)
 {
     u8 *source;
@@ -43,6 +48,9 @@ void load_resource(u8 *ptrdata, s32 bytes,  fileentry *srcfile,  resource_lookup
     if (bytes == 0)
     {
         romCopy(ptrdata, srcfile->hw_address, lookupdata->rom_size);
+#ifdef TARGET_3DS
+        port_fix_loaded_file(srcfile->filename, ptrdata, lookupdata->rom_size);
+#endif
         return;
     }
     source = (ptrdata + bytes) - ((lookupdata->rom_size + 7) & -8);
@@ -59,6 +67,9 @@ void load_resource(u8 *ptrdata, s32 bytes,  fileentry *srcfile,  resource_lookup
 
         romCopy(source, srcfile->hw_address, lookupdata->rom_size);
         lookupdata->poolRemaining = decompressdata(source, ptrdata, buffer);;
+#ifdef TARGET_3DS
+        port_fix_loaded_file(srcfile->filename, ptrdata, lookupdata->poolRemaining);
+#endif
 #if DEBUG
         if (result == 0)
         {

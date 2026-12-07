@@ -1,6 +1,23 @@
 #include "blood_decrypt.h"
 
 // address 0x7F01CAE0 NTSC
+#ifdef TARGET_3DS
+/* IDO kept the u8 row count in a full register, so "arg2 -= n" could go below
+   zero and end the loop. GCC wraps it to ~250 and the decoder kept writing far
+   past the 80x96 image (it wiped the level's AI table when Bond died). Rows are
+   counted in an int and writes stop at the end of the image. */
+#define PUT(v) do { if (arg3 < end) *arg3 = (v); arg3++; } while (0)
+u8 *decrypt_bleeding_animation_data(u8 *arg0, u8 arg1, u8 arg2_in, u8 *arg3, u8 *arg4)
+{
+    u8 var_a2;
+    u8 var_a3;
+    u8 temp_v0;
+    u8 var_v1;
+    u8 next;
+    s32 arg2 = arg2_in;
+    u8 *end = arg3 + arg1 * arg2_in;
+#else
+#define PUT(v) (*arg3++ = (v))
 u8 *decrypt_bleeding_animation_data(u8 *arg0, u8 arg1, u8 arg2, u8 *arg3, u8 *arg4)
 {
     u8 var_a2;
@@ -8,6 +25,7 @@ u8 *decrypt_bleeding_animation_data(u8 *arg0, u8 arg1, u8 arg2, u8 *arg3, u8 *ar
     u8 temp_v0;
     u8 var_v1;
     u8 next;
+#endif
 
     temp_v0 = *arg0++;
     *arg4 = temp_v0;
@@ -29,13 +47,13 @@ u8 *decrypt_bleeding_animation_data(u8 *arg0, u8 arg1, u8 arg2, u8 *arg3, u8 *ar
 
                 while (var_v1-- > 0)
                 {
-                    *arg3++ = var_a2;
+                    PUT(var_a2);
                 }
             }
             
             while (var_a3++ < arg1)
             {
-                *arg3++ = var_a2;
+                PUT(var_a2);
             }
             
             arg2--;
@@ -51,13 +69,13 @@ u8 *decrypt_bleeding_animation_data(u8 *arg0, u8 arg1, u8 arg2, u8 *arg3, u8 *ar
                 var_a2 = var_a3;
                 while (var_a2-- > 0)
                 {
-                    *arg3++ = 0xff;
+                    PUT(0xff);
                 }
                 
                 var_a2 = arg1 - var_a3;
                 while (var_a2-- > 0)
                 {
-                    *arg3++ = 0;
+                    PUT(0);
                 }
             } while (--var_v1 > 0);
         }
@@ -65,6 +83,7 @@ u8 *decrypt_bleeding_animation_data(u8 *arg0, u8 arg1, u8 arg2, u8 *arg3, u8 *ar
     
     return arg0;
 }
+#undef PUT
 
 
 void sub_GAME_7F01CC94(u8* arg0, u16 arg1, u8* arg2)

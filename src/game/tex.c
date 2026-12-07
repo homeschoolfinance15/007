@@ -808,7 +808,11 @@ s32 texLoadFromGdl(Gfx *src, s32 srcsize, Gfx *dst, void *texpool)
 
     while (count > 0)
     {
+#ifdef TARGET_3DS
+        switch (in->words.w0 >> 24)   /* command byte; Gfx words are host order */
+#else
         switch (*(u8 *)in)
+#endif
         {
             case G_NOOP:
                 if (!syncEmitted)

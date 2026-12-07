@@ -105,6 +105,14 @@ void load_object_fill_header(struct ModelFileHeader *objheader, u8 *name, u8* ds
     objheader->Textures = (struct ModelFileTextures *)&((s32*)filedata)[objheader->numSwitches];
     
     objheader->RootNode = (struct ModelNode *)&objheader->Textures[objheader->numtextures];
+
+#ifdef TARGET_3DS
+    {
+        /* 3DS port: convert the file to little-endian (port/src/asset_swap.c). */
+        void port_fix_model(void *data, s32 numSwitches, s32 numTextures);
+        port_fix_model(filedata, objheader->numSwitches, objheader->numtextures);
+    }
+#endif
     
     sub_GAME_7F075A90(objheader, 0x5000000, filedata);
     sub_GAME_7F0762E0(objheader, name, dst, buffer);

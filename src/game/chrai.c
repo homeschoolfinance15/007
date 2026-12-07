@@ -763,6 +763,30 @@ s32 chraiGoToLabel(AIRecord *AIList, s32 Offset, u8 LabelNum)
             }
             osSyncPrintf("AI error: endlist reached jump label=%d %s list=%d!\n", LabelNum, debAIListTypeString, listID);
 #endif
+#ifdef TARGET_3DS
+            {
+                static s32 s_reported;
+                void port_tracef(const char *, ...);
+                if (s_reported < 1)
+                {
+                    s32 k;
+                    u8 *b = (u8 *)AIList;
+                    s_reported++;
+                    port_tracef("ai: label %d not found in %s list %x (%08x)", LabelNum,
+                                isGlobalAIList ? "global" : "level", listID, (u32)AIList);
+                    port_tracef("ai: bytes %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x",
+                                b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11]);
+                    for (k = 0; g_CurrentSetup.ailists && g_CurrentSetup.ailists[k].ailist && k < 400; k++)
+                    {
+                        u32 a = (u32)g_CurrentSetup.ailists[k].ailist;
+                        if (a + 0x200 > (u32)AIList && a < (u32)AIList + 0x200)
+                            port_tracef("ai: table %d: %08x id %x", k, a, g_CurrentSetup.ailists[k].ID);
+                    }
+                    port_tracef("ai: table at %08x has %d lists, first %08x", (u32)g_CurrentSetup.ailists, k,
+                                g_CurrentSetup.ailists ? (u32)g_CurrentSetup.ailists[0].ailist : 0);
+                }
+            }
+#endif
             return 0;
         }
 
@@ -773,6 +797,26 @@ s32 chraiGoToLabel(AIRecord *AIList, s32 Offset, u8 LabelNum)
 AIRecord *ailistFindById(s32 ID)
 {
     s32 i;
+#ifdef TARGET_3DS
+    {
+        static AIListRecord *s_logged;
+        void port_tracef(const char *, ...);
+        if (g_CurrentSetup.ailists != NULL && g_CurrentSetup.ailists != s_logged)
+        {
+            s_logged = g_CurrentSetup.ailists;
+            port_tracef("ai: level table at %08x: %08x/%x %08x/%x %08x/%x", (u32)s_logged,
+                        (u32)s_logged[0].ailist, s_logged[0].ID, (u32)s_logged[1].ailist, s_logged[1].ID,
+                        (u32)s_logged[2].ailist, s_logged[2].ID);
+#ifdef PORT_WATCH
+            {
+                void port_watch(int, void *);
+                port_watch(0, &s_logged[0].ailist);
+                port_watch(1, s_logged[0].ailist);
+            }
+#endif
+        }
+    }
+#endif
 
     if (!isGlobalAIListID(ID))
     {

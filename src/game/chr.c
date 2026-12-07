@@ -1174,10 +1174,19 @@ s32 get_numguards(void)
 }
 
 
+#ifdef TARGET_3DS
+/* Used through the vtxallocator pointer, which expects the block back. On
+   MIPS dynAllocate's result was simply left in v0; on ARM it must be returned. */
+void *get_ptr_allocated_block_for_vertices(int param_1)
+{
+  return dynAllocate(param_1 << 4);
+}
+#else
 void get_ptr_allocated_block_for_vertices(int param_1)
 {
   dynAllocate(param_1 << 4);
 }
+#endif
 
 
 void set_show_patrols_flag(s32 flag)

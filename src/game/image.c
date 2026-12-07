@@ -1957,7 +1957,11 @@ s32 texInflateLookup(s32 width, s32 height, u8 *dst, u8 *lookup, s32 numcolours,
 				dst8[x >> 1] = lookup16[texReadBits(bitspercolour)] << 4;
 
 				if (x + 1 < width) {
+#ifdef TARGET_3DS
+					dst8[x >> 1] |= (u8)lookup16[texReadBits(bitspercolour)];   /* low byte */
+#else
 					dst8[x >> 1] |= lookup[(texReadBits(bitspercolour) * 2) + 1];
+#endif
 				}
 			}
 
@@ -2318,10 +2322,10 @@ void texLoadFromDisplayList(Gfx *gdl, struct texpool *arg1)
 {
     u8 *bytes = (u8 *)gdl;
 
-    while (bytes[0] != (u8)G_ENDDL)
+    while (bytes[GFX_BYTE_INDEX(0)] != (u8)G_ENDDL)
     {
         // Look for GBI sequence: fd...... abcd....
-        if (bytes[0] == G_SETTIMG && bytes[4] == 0xab && bytes[5] == 0xcd)
+        if (bytes[GFX_BYTE_INDEX(0)] == G_SETTIMG && bytes[GFX_BYTE_INDEX(4)] == 0xab && bytes[GFX_BYTE_INDEX(5)] == 0xcd)
         {
             texLoad((u32 *)((s32)bytes + 4), arg1);
         }
@@ -2400,8 +2404,14 @@ void texLoad(s32 *updateword, struct texpool *pool)
         osWritebackDCacheAll();
         osInvalDCache(alignedcompbuffer, DCACHE_SIZE);
 
+#ifdef TARGET_3DS
+        /* Bit-field layout differs on little-endian; read the field. */
+        thisoffset = g_Textures[g_TexNumToLoad].dataoffset;
+        nextoffset = g_Textures[g_TexNumToLoad + 1].dataoffset;
+#else
         thisoffset = *((s32*)&g_Textures[g_TexNumToLoad]) & 0xFFFFFF;
         nextoffset = (*((s32 *) (&g_Textures[g_TexNumToLoad + 1]))) & ((unsigned long) 0xFFFFFF);
+#endif
 
         if (TRUE)
         {
@@ -2444,6 +2454,15 @@ void texLoad(s32 *updateword, struct texpool *pool)
                 bytesout = texInflateNonZlib(compptr, pool->leftpos, sp14a8, lod, pool);
             }
 
+#ifdef TARGET_3DS
+            {
+                /* 3DS port: the inflaters write 16/32-bit texels in host
+                   order; put them back in N64 order so every texture in RAM
+                   (inflated, raw from ROM, or compiled in) has one layout. */
+                void port_tex_to_n64_order(void *data, s32 bytes, s32 depth);
+                port_tex_to_n64_order(pool->leftpos, bytesout, tex->depth);
+            }
+#endif
             pool->leftpos += bytesout;
         }
 

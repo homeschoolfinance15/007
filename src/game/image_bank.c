@@ -174,6 +174,13 @@ void texReset(void)
     pGlobalimagetable = ((u32)pGlobalimagetable + 0xFFFU) & 0xFFFFF000;
 
     romCopy(pGlobalimagetable, &_GlobalimagetableSegmentRomStart, size);
+#ifdef TARGET_3DS
+    {
+        /* 3DS port: to little-endian (port/src/asset_swap.c). */
+        void port_fix_global_images(void *data, u32 size, u32 imagesStart);
+        port_fix_global_images(pGlobalimagetable, size, (u32)&s_genericimage - (u32)&_GlobalimagetableSegmentStart);
+    }
+#endif
 
     globalbank_rdram_offset = (u32)pGlobalimagetable + 0xFE000000;
     genericimage = (void *) (globalbank_rdram_offset + (u32)&s_genericimage);

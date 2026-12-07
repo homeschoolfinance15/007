@@ -263,6 +263,13 @@ void alloc_load_expand_ani_table(void)
     ptr_animation_table = mempAllocBytesInBank(animsDataSegmentSize, MEMPOOL_PERMANENT);
 
     romCopy(ptr_animation_table, &_animation_dataSegmentRomStart, animsDataSegmentSize);
+#ifdef TARGET_3DS
+    {
+        /* 3DS port: convert to little-endian (port/src/asset_swap.c). */
+        void port_fix_anim_table(void *data, u32 size);
+        port_fix_anim_table(ptr_animation_table, animsDataSegmentSize);
+    }
+#endif
     expand_ani_table_entries((s32*)&animation_table_ptrs1);
     expand_ani_table_entries((s32*)&animation_table_ptrs2);
 }

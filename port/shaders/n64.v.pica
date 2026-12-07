@@ -1,0 +1,21 @@
+; 3DS port: vertex shader for the N64 renderer.
+; Vertices arrive already transformed to clip space (gfx_f3d.c does the N64
+; geometry work on the CPU), so this only passes them through and scales the
+; 0..255 vertex colour to 0..1.
+
+.constf scale(0.00392156862, 0.00392156862, 0.00392156862, 0.00392156862)
+
+.out outpos position
+.out outclr color
+.out outtc0 texcoord0
+
+.alias inpos v0
+.alias inclr v1
+.alias intc  v2
+
+.proc main
+    mov outpos, inpos
+    mul outclr, scale, inclr
+    mov outtc0, intc
+    end
+.end

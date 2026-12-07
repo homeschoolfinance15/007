@@ -4,8 +4,15 @@
 #include "model.h"
 
 // bss
+#ifdef TARGET_3DS
+/* 3DS port: on the N64 the labels below are back to back and together form
+   a pool of 600 ModelHitEntry (see initModelHitEntryFreeList). The 3DS
+   compiler does not keep that layout, so the pool is one array here. */
+char g_ModelHitEntries[600 * sizeof(ModelHitEntry)] __attribute__((aligned(8)));
+#else
 //CODE.bss:80076A50
 char g_ModelHitEntries[0xC];
+#endif
 //CODE.bss:80076A5C
 u32 dword_CODE_bss_80076A5C;
 //CODE.bss:80076A60

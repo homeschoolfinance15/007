@@ -323,6 +323,20 @@ void texSelect(Gfx **gdlptr, struct sImageTableEntry *tconfig, u32 arg2, s32 arg
 
     gdl = *gdlptr;
 
+#ifdef TARGET_3DS
+    {
+        int port_bad_ptr(const void *);
+        void port_tracef(const char *, ...);
+        static s32 s_reported;
+        if (tconfig != NULL && port_bad_ptr(tconfig))
+        {
+            if (s_reported++ < 6)
+                port_tracef("tex: bad image %08x from %08x", (u32)tconfig, (u32)__builtin_return_address(0));
+            tconfig = NULL;
+        }
+    }
+#endif
+
     if (tconfig == NULL)
     {
         texSetRenderMode(&gdl, arg2, 1, arg3);

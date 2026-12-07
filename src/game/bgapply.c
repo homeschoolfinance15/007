@@ -84,7 +84,11 @@ void bgApplyDynamicCCRMLUT(Gfx *start, Gfx *end, enum CCRMLUT lutIndex)
     curGfx = start;
 
     /* Loop until end pointer or sentinel G_ENDDL (when end==NULL) */
+#ifdef TARGET_3DS
+    while (((end != NULL) && (curGfx < end)) || ((end == NULL) && ((s8)(curGfx->words.w0 >> 24) != (s8)G_ENDDL)))
+#else
     while (((end != NULL) && (curGfx < end)) || ((end == NULL) && (((s8*)curGfx)[0] != (s8)G_ENDDL)))
+#endif
     {
         for (lutPair = ptrDynamic_CC_RM_LUT[(s32)lutIndex]; lutPair->words.w0 != 0; lutPair += 2)
         {

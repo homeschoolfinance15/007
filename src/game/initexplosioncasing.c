@@ -4,7 +4,11 @@
 #include "explosion.h"
 
 #ifndef DEBUG
+    #ifdef __sgi
     #define osSyncPrintf()
+    #else
+    #define osSyncPrintf(...) /* IDO ignores extra macro args; GCC needs varargs */
+    #endif
 #endif
 
 void alloc_explosion_smoke_casing_scorch_impact_buffers(void)

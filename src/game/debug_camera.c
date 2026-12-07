@@ -8,7 +8,11 @@
 #include "fr.h"
 
 #ifndef DEBUG
+    #ifdef __sgi
     #define osSyncPrintf()
+    #else
+    #define osSyncPrintf(...) /* IDO ignores extra macro args; GCC needs varargs */
+    #endif
 #endif
 
 // bss

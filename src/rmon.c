@@ -262,6 +262,19 @@ void *proutSyncPrintf(void *str, const char *buf, size_t n)
 /**
  * Print formatted string to Debugger
  */
+#if defined(TARGET_3DS)
+/* 3DS port: debug text goes to the system debug log (shown by emulators). */
+void plat_debug(const char *msg);
+void osSyncPrintf(const char *fmt, ...)
+{
+    char buf[256];
+    va_list args;
+    va_start(args, fmt);
+    __builtin_vsnprintf(buf, sizeof(buf), fmt, args);
+    va_end(args);
+    plat_debug(buf);
+}
+#else
 void osSyncPrintf(const char *fmt, ...)
 {
 
@@ -289,6 +302,7 @@ void osSyncPrintf(const char *fmt, ...)
 #endif
 
 }
+#endif
 
 #ifdef ENABLE_USB
 /**

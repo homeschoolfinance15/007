@@ -13,6 +13,10 @@
 [PAL-link]: https://kholdfuzion.github.io/goldeneyestatus/EU.htm
 [PAL-badge]: ../../workflows/EU-Status/badge.svg
 
+## Nintendo 3DS port (this fork)
+
+This fork adds a **native Nintendo 3DS port** (Old 3DS / 2DS and up) of the decompiled game. It is not an emulator. See **[port/README.md](port/README.md)** for its status, controls and build steps. No ROM or game assets are included: you need your own US ROM.
+
 ## About this repository
 
 This is a WIP decompilation of Goldeneye 007!

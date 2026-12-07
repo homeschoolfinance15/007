@@ -214,8 +214,18 @@ void bossInitMainthreadData(void)
         g_CurentMMallocValue = (s32) (strtol(tokenFind(1, "-m"), 0, 0) << 0xa);
     }
 
+#ifdef TARGET_3DS
+    {
+        /* 3DS port: the memory pool is a buffer owned by the port (port_boot.c). */
+        u32 port_heap_start(void);
+        u32 port_heap_size(void);
+        start = port_heap_start();
+        mempCheckMemflagTokens(start, port_heap_size());
+    }
+#else
     start = (PHYS_TO_K0(osVirtualToPhysical(&_bssSegmentEnd)));
     mempCheckMemflagTokens(start, ((u32)tlbmanageGetTlbAllocatedBlock() - (u32)start));
+#endif
     mempResetBank(MEMPOOL_PERMANENT);
     langInit();
     lvInit();
@@ -414,7 +424,9 @@ void bossMainloop(void)
         }
 
         mempResetBank(MEMPOOL_STAGE);
+
         obBlankResourcesLoadedInBank(MEMPOOL_STAGE);
+
         if (tokenFind(1, "-ma"))
         {
             g_CurentMaMallocValue = (s32) (strtol(tokenFind(1, "-ma"), NULL, 0) * 1024);
@@ -423,6 +435,20 @@ void bossMainloop(void)
         memaReset(mempAllocBytesInBank(g_CurentMaMallocValue, MEMPOOL_STAGE), g_CurentMaMallocValue);
         reset_play_data_ptrs();
 
+
+#ifdef PORT_BOOT_MP_HOOK
+        /* 3DS debug builds: the port can start the boot stage as a match. */
+        {
+            s32 port_boot_mp_players(s32 stage);
+            void init_mp_options_for_scenario(s32 numplayers);
+            s32 n = port_boot_mp_players(g_StageNum);
+            if (n >= 2)
+            {
+                gamemode = GAMEMODE_MULTI;
+                init_mp_options_for_scenario(n);
+            }
+        }
+#endif
         localSelectedNumPlayers = 0;
         if (g_StageNum != LEVELID_TITLE)
         {
@@ -434,13 +460,20 @@ void bossMainloop(void)
         }
 
         init_player_data_ptrs_construct_viewports(localSelectedNumPlayers);
+
         dynInitMemory();
+
         joyCheckStatusThreadSafe();
         lvlStageLoad(g_StageNum);
+
         viInitBuffers();
+
         debmenuRefresh();
+
         waitForNextFrame();
+
         speedgraphMarkerCommit();
+
 
         if(1); // regalloc
         if(1);

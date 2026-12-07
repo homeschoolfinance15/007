@@ -3,6 +3,9 @@
 #include "textrelated.h"
 #include "bondtypes.h"
 #include "game/language.h"
+#ifdef TARGET_3DS
+void port_fix_font(void *font, u32 numChars);
+#endif
 
 #define SPACE_WIDTH 5
 
@@ -113,6 +116,9 @@ void load_font_tables(void)
 	ptrFontBankGothicChars = ptrFontBankGothic->chars;
 
 	romCopy(ptrFontBankGothic, (void *) &_fontbankgothicSegmentRomStart, len);
+#ifdef TARGET_3DS
+	port_fix_font(ptrFontBankGothic, 94);   /* 3DS port: byte order (port/src/asset_swap.c) */
+#endif
 
     // Convert pointers
 	for (i = 0; i < 94; i++) {
@@ -124,6 +130,9 @@ void load_font_tables(void)
 	ptrFontZurichBoldChars = ptrFontZurichBold->chars;
 
 	romCopy(ptrFontZurichBold, (void *) &_fontzurichboldSegmentRomStart, len);
+#ifdef TARGET_3DS
+	port_fix_font(ptrFontZurichBold, 94);   /* 3DS port: byte order (port/src/asset_swap.c) */
+#endif
 
     // Convert pointers
 	for (i = 0; i < 94; i++) {

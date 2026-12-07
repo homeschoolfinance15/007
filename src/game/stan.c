@@ -2,6 +2,15 @@
 //#include <bondtypes.h>
 #include <deb.h>
 #include "stan.h"
+
+/* 3DS port: the locus edge callback receives three floats. MIPS passed them
+   in the same slots as integers; the ARM hard-float ABI puts them in VFP
+   registers, so the record pointer only arrives if the types match. */
+#ifdef TARGET_3DS
+#define LOCUS_DIST f32
+#else
+#define LOCUS_DIST s32
+#endif
 #include "bg.h"
 #include "chrai.h"
 #include "chr.h"
@@ -137,7 +146,7 @@ const char aStanlinelog[] = "-stanlinelog";
 // forward declarations
 
 s32 stanIsSpecialBit1Set(StandTile *arg0, struct StandTileLocusCallbackRecord* arg1);
-s32 stanCheckLinkedSpecialTile(StandTile *tile, s32 pointIdx, s32 arg2, s32 arg3, s32 arg4, s32 *outFlags);
+s32 stanCheckLinkedSpecialTile(StandTile *tile, s32 pointIdx, LOCUS_DIST arg2, LOCUS_DIST arg3, LOCUS_DIST arg4, s32 *outFlags);
 s32 sub_GAME_7F0B21B0(StandTile **tileStack, f32 target_x, f32 target_z, f32 radius, s32 *rooms, s32 *count_rtn, s32 bufMax);
 f32 getShortest2dDispToInfTripleEdge(StandTile *tile, s32 start3index, f32 p_x, f32 p_z);
 StanCollisionResult sub_GAME_7F0B1DDC(struct StandTile**, f32, f32, f32, standTileLocusCallback_A_t, standTileLocusCallback_B_t, standTileLocusCallback_C_t, struct StandTileLocusCallbackRecord*);
@@ -2115,7 +2124,12 @@ void getTileEdgePoints(StandTile *tile, s32 pointI, coord3d *currPntRtn, coord3d
 StanCollisionResult sub_GAME_7F0B1DDC(StandTile **startTile, f32 x, f32 z, f32 radius, standTileLocusCallback_A_t callbackA, standTileLocusCallback_B_t callbackB, standTileLocusCallback_C_t callbackC, struct StandTileLocusCallbackRecord *record)
 {
     s32 i;
+#ifdef TARGET_3DS
+    /* 39 on the N64, where dense floors overflow into dead stack padding. */
+    StandTile *tileStack[256];
+#else
     StandTile *tileStack[39];
+#endif
     StandTile *tile;
     StandTile *linkedTile;
     s32 visitedCount;
@@ -2173,6 +2187,22 @@ StanCollisionResult sub_GAME_7F0B1DDC(StandTile **startTile, f32 x, f32 z, f32 r
                                     goto next_point;
                                 }
                             }
+#ifdef TARGET_3DS
+                            if (cat >= (s32)(sizeof(tileStack) / sizeof(tileStack[0])))
+                            {
+                                /* Never happens with sane input on the N64; here it would
+                                   overwrite the stack. Report it and stop growing. */
+                                static s32 s_reported;
+                                void port_tracef(const char *, ...);
+                                if (s_reported < 4)
+                                {
+                                    s_reported++;
+                                    port_tracef("stan: tile walk overflow x %d z %d r %d from %08x",
+                                                (s32)x, (s32)z, (s32)radius, (u32)__builtin_return_address(0));
+                                }
+                                goto next_point;
+                            }
+#endif
                             tileStack[cat] = linkedTile;
                             cat++;
                             goto next_point;
@@ -2336,7 +2366,7 @@ s32 stanIsSpecialBit1Set(StandTile *arg0, struct StandTileLocusCallbackRecord *a
 /**
  * Address: 7F0B2274
  */
-s32 stanCheckLinkedSpecialTile(StandTile *tile, s32 pointIdx, s32 arg2, s32 arg3, s32 arg4, s32 *outFlags)
+s32 stanCheckLinkedSpecialTile(StandTile *tile, s32 pointIdx, LOCUS_DIST arg2, LOCUS_DIST arg3, LOCUS_DIST arg4, s32 *outFlags)
 {
     u16 link;
     StandTile *target;
@@ -2374,6 +2404,15 @@ s32 stanTileDistanceRelated(StandTile **arg0, f32 arg1, f32 arg2, f32 arg3, stru
 {
     s32 i;
 
+#ifdef TARGET_3DS
+    /* The N64 clears 64 bytes here; callers pass one 16-byte record, and the
+       rest landed in dead stack padding. Here it would hit live data. */
+    arg4->rooms = 0;
+    arg4->count = 0;
+    arg4->bufMax = 0;
+    arg4->nearEdgeCount = 0;
+    if (0)
+#endif
     // HACK:
     for(i=0;;)
     {
@@ -3032,11 +3071,19 @@ struct StandTilePoint *stanMatchTileName(char *id)
     tile = stan_prefix->ptr_firstroom;
 
     while (*(u32 *)tile != 0) {
+#ifdef TARGET_3DS
+        /* The N64 reads the id as big-endian bytes 0-2; the converted tile
+           holds it in the little-endian 24-bit field instead. */
+        if (((StandTile *)tile)->id == (((u32)stanIdHi << 8) | stanIdLo)) {
+            return tile;
+        }
+#else
         if ((u16)tile->x == stanIdHi) {
             if (*((u8 *)&tile->y) == stanIdLo) {
                 return tile;
             }
         }
+#endif
 
         tmp = tile->link;
         tile = (StandTilePoint *)((u8 *)tile +

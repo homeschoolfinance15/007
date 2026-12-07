@@ -642,17 +642,17 @@ void setupCctv(s32 arg0, CCTVRecord *arg1, s32 cmdindex)
 
     domakedefaultobj(arg0, (struct ObjectRecord*)arg1, cmdindex);
 
-    if (arg1->pad >= 0)
+    if (arg1->lookpad >= 0)
     {
         temp_a2 = (struct coord3d*)arg1->model->obj->Switches[0]->Data;
 
-        if (isNotBoundPad(arg1->pad))
+        if (isNotBoundPad(arg1->lookpad))
         {
-            sp50 = &g_CurrentSetup.pads[arg1->pad];
+            sp50 = &g_CurrentSetup.pads[arg1->lookpad];
         }
         else
         {
-            sp50 = (struct PadRecord *)&g_CurrentSetup.boundpads[getBoundPadNum(arg1->pad)];
+            sp50 = (struct PadRecord *)&g_CurrentSetup.boundpads[getBoundPadNum(arg1->lookpad)];
         }
 
         sp44.f[0] = temp_a2->f[0];
@@ -864,6 +864,19 @@ void sub_GAME_7F00324C(struct BoundPadRecord *arg0, s32 *arg1, s32 *arg2, struct
     StandTile *sp2C;
     f32 scale;
 
+#ifdef TARGET_3DS
+    /* A pad can have no floor tile (one Frigate door pad lies a hair outside
+       its named tile). The N64 then reads low memory without faulting; on the
+       3DS that is a crash, so report "no rooms" and the door skips culling. */
+    if (arg0->stan == NULL)
+    {
+        *arg1 = -1;
+        *arg2 = -1;
+        *arg3 = arg0->pos;
+        *arg4 = arg0->pos;
+        return;
+    }
+#endif
     sub_GAME_7F001BD4(arg0, &center);
     sp2C = (StandTile *)arg0->stan;
 

@@ -372,9 +372,42 @@ void langClearBank(s32 textBank) {
  * @param slotID: UniqueID of string (a combination of Bank ID and string index)
  * @return char* string.
  */
+#ifdef TARGET_3DS
+/* The N64 would read low memory for text whose bank is not loaded. On 3DS the
+   lookup is checked; missing text comes from a bank whose every slot points
+   at an empty string. */
+static u32 *langBank3ds(s32 slotID, void *caller)
+{
+    static u32 s_missingBank[0x400 + 1];
+    static s32 s_reported;
+    u32 *bank = NULL;
+    void port_tracef(const char *, ...);
+
+    if ((u32)slotID < (u32)(sizeof(g_LangBanks) / sizeof(g_LangBanks[0])) << 10)
+        bank = g_LangBanks[slotID >> 10];
+    if (bank != NULL)
+        return bank;
+    if (s_reported < 6)
+    {
+        s_reported++;
+        port_tracef("lang: text %x (bank %d) not loaded, from %08x", slotID, slotID >> 10, (u32)caller);
+    }
+    if (s_missingBank[0] == 0)
+    {
+        s32 i;
+        for (i = 0; i < 0x400; i++)
+            s_missingBank[i] = 0x400 * sizeof(u32); /* offset of the last word, which stays 0 */
+    }
+    return s_missingBank;
+}
+#define LANG_BANK(id) langBank3ds((id), __builtin_return_address(0))
+#else
+#define LANG_BANK(id) g_LangBanks[(id) >> 10]
+#endif
+
 u8 * langGet(s32 slotID)
 {
-    u32 * textbank_ptr = g_LangBanks[slotID >> 10]; /* get the text file bank ID index the text ptr table */
+    u32 * textbank_ptr = LANG_BANK(slotID); /* get the text file bank ID index the text ptr table */
     u32 textslot_offset = textbank_ptr[slotID & 0x03FF]; /* load the textbank ptr table then get the slot's offset */
 
     u32 output_slot = textslot_offset; /* add the text slot offset to the base ptr to get the ptr to text file's slot */

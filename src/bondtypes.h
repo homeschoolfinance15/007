@@ -27,7 +27,7 @@
 #include <ultra64.h>
 #include <bondconstants.h>
 #include "snd.h"
-#ifndef AIPARSE
+#if !defined(AIPARSE) && defined(__sgi)
     #include "game/chrobjdata.h"
 #endif
 
@@ -245,6 +245,10 @@ typedef union
             f32 f[3];
         };
     } coord3d;
+#ifndef __sgi
+#define PORT_VEC3_INIT(a, b, c, ...) {PORT_OR_DEFAULT(0, a), PORT_OR_DEFAULT(0, b), PORT_OR_DEFAULT(0, c)}
+#endif
+#ifdef __sgi
 #define New_Coord3d(x, y, z)            \
     {                                   \
         IF_ELSE(IS_EMPTY(x))            \
@@ -252,13 +256,22 @@ typedef union
             IF_ELSE(IS_EMPTY(y))(0)(y), \
             IF_ELSE(IS_EMPTY(z))(0)(z)  \
     }
+#else
+/* GCC: missing components (e.g. New_Coord3d()) default to 0 via __VA_OPT__. */
+#define New_Coord3d(...) PORT_VEC3_INIT(__VA_ARGS__,,,)
+#endif
     typedef coord3d vec3d; //canononical name
+#ifdef __sgi
 #define New_Vector(x, y, z)        \
     {                              \
         IF_ELSE(IS_EMPTY(x))(0)(x),\
         IF_ELSE(IS_EMPTY(y))(0)(y),\
         IF_ELSE(IS_EMPTY(z))(0)(z) \
     }
+#else
+/* GCC: missing components (e.g. New_Vector()) default to 0 via __VA_OPT__. */
+#define New_Vector(...) PORT_VEC3_INIT(__VA_ARGS__,,,)
+#endif
 
     /**
      16bit Co-Ordinate used for Integer co-ordinates eg, pumping straight to RSP.
@@ -403,19 +416,35 @@ typedef union
     */
     typedef struct StandTileHeaderMid
     {
+#if defined(TARGET_3DS)
+        /* Little-endian bit-fields fill from the low bits: same values as N64. */
+        u16 b       : 4;
+        u16 g       : 4;
+        u16 r       : 4;
+        u16 special : 4;// 0=normal 1=kneeling 3=ladder
+#else
         u16 special : 4;// 0=normal 1=kneeling 3=ladder
         u16 r       : 4;
         u16 g       : 4;
         u16 b       : 4;
+#endif
     } StandTileHeaderMid;
 
     typedef struct StandTileHeaderTail
     {
+#if defined(TARGET_3DS)
+        /* Little-endian bit-fields fill from the low bits: same values as N64. */
+        s16 headerE    : 4;
+        s16 headerD    : 4;
+        s16 headerC    : 4;
+        s16 pointCount : 4;
+#else
         s16 pointCount : 4; // seen lh, not lhu. Also seen with an explicit unnecessary '& 0xF'
         // Indices of the most extreme points (the resulting triangle should encompass _MOST_ of the tile)
         s16 headerC    : 4;
         s16 headerD    : 4;
         s16 headerE    : 4;
+#endif
     } StandTileHeaderTail;
 
     typedef struct StandTile
@@ -3007,7 +3036,12 @@ typedef union
         inherits ObjectRecord;
         union
         {
+#if defined(TARGET_3DS)
+            /* keyID is the most significant byte of keyflags, as on the N64. */
+            struct { s8 keyIDpad[3]; s8 keyID; };
+#else
             s8  keyID;
+#endif
             u32 keyflags;
         };
     } KeyRecord;
@@ -3098,7 +3132,7 @@ typedef union
     typedef struct CCTVRecord
     {
         inherits ObjectRecord;
-        s32      pad; // lookpad
+        s32      lookpad; /* was "pad", which shadowed ObjectRecord.pad */
         Mtxf     unk84;
         f32 unkC4;
         f32 unkC8;
@@ -3733,8 +3767,14 @@ typedef union
         s32 full;
         struct
         {
+#if defined(TARGET_3DS)
+            /* Little-endian bit-fields fill from the low bits. */
+            u16 fraction : 16;
+            s16 integer  : 16;
+#else
             s16 integer  : 16;
             u16 fraction : 16;
+#endif
         };
 
     } fs15_16;
@@ -4216,5 +4256,11 @@ struct font {
 	s32 kerning[13 * 13];
 	struct fontchar chars[94]; // can be 135 in PAL
 };
+
+/* Non-IDO compilers reject arrays of a not-yet-defined struct, so include
+   chrobjdata.h after the model record types above are complete. */
+#if !defined(AIPARSE) && !defined(__sgi)
+    #include "game/chrobjdata.h"
+#endif
 
 #endif

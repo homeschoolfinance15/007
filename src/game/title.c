@@ -378,6 +378,25 @@ void setupRarewareLogoData(s32 address, s32 size) {
     intro_eye_counter = 0;
     virtualaddress = address;
     romCopy(virtualaddress, &_rarewarelogoSegmentRomStart, ALIGN64_V2((u32)&_rarewarelogoSegmentEnd - (u32)&_rarewarelogoSegmentStart));
+#ifdef TARGET_3DS
+    {
+        /* 3DS port: the segment (assets/rarewarelogo.c) is big-endian. Display
+           lists are 32-bit words, vertices start with six 16-bit fields, and
+           the lights and textures are bytes that stay as they are. */
+        static const u16 gfxRanges[][2] = {
+            { 0x0018, 0x0020 }, { 0x0AD8, 0x0AE0 }, { 0x1598, 0x15A0 },
+            { 0x2058, 0x2060 }, { 0x43E8, 0x4FE8 }, { 0x5FE8, 0x5FF0 },
+        };
+        void port_swap32_array(void *data, u32 count);
+        void port_swap16_array(void *data, u32 count);
+        u8 *base = (u8 *)virtualaddress;
+        u32 i;
+        for (i = 0; i < sizeof(gfxRanges) / sizeof(gfxRanges[0]); i++)
+            port_swap32_array(base + gfxRanges[i][0], (u32)(gfxRanges[i][1] - gfxRanges[i][0]) / 4);
+        for (i = 0x2B18; i < 0x43E8; i += sizeof(Vtx))
+            port_swap16_array(base + i, 6);
+    }
+#endif
 }
 
 
@@ -442,6 +461,13 @@ void sub_GAME_7F008DE4(u8 **addr, s32 *size) {
     *addr += 0x40400;
     dword_CODE_bss_80069588 = *addr;
     romCopy(dword_CODE_bss_80069588, (void *)(s32)&unknown2, ALIGN64_V2(((u32)&unknown2_end - (u32)&unknown2)));
+#ifdef TARGET_3DS
+    {
+        /* 3DS port: width and height in the RLE header are big-endian. */
+        void port_swap16_array(void *data, u32 count);
+        port_swap16_array(dword_CODE_bss_80069588, 2);
+    }
+#endif
     rle_expand_8bit(dword_CODE_bss_80069588, dword_CODE_bss_8006958C);
 }
 

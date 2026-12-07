@@ -44,6 +44,13 @@ s32 getposstan(struct coord3d *pos, StandTile *stan, f32 radius, struct coord3d 
  * @param pdef:  Prop Defenition to get size of
  * @return Size of prop in Words (32bit)
 */
+/* Record type: the fourth byte of the header (see cleanup_objects.c). */
+#ifdef TARGET_3DS
+#define PDEF_TYPE(p) (((PropDefHeaderRecord *)(p))->type)
+#else
+#define PDEF_TYPE(p) ((u8)(p)[0])
+#endif
+
 s32 sizepropdef(PropDefHeaderRecord *pdef)
 {
     #if 1
@@ -505,9 +512,9 @@ ObjectRecord *setupFindObjForReuse(s32 wanttype, ObjectRecord **offscreenobjptr,
 
     if (cmd)
     {
-        while ((u8)cmd[0] != PROPDEF_END)
+        while (PDEF_TYPE(cmd) != PROPDEF_END)
         {
-            if ((wanttype & 0xff) == (u8)cmd[0])
+            if ((wanttype & 0xff) == PDEF_TYPE(cmd))
             {
                 ObjectRecord *obj = (ObjectRecord *)cmd;
 

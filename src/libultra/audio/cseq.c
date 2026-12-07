@@ -33,6 +33,13 @@ void alCSeqNew(ALCSeq *seq, u8 *ptr)
     u32         i,tmpOff,flagTmp;
     
     /* load the seqence pointed to by ptr   */
+#ifdef TARGET_3DS
+    {
+        /* 3DS port: header words to little-endian (port/src/asset_swap.c). */
+        void port_fix_cseq_header(void *seq);
+        port_fix_cseq_header(ptr);
+    }
+#endif
     seq->base = (ALCMidiHdr*)ptr;
     seq->validTracks = 0;
     seq->lastDeltaTicks = 0;

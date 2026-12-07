@@ -36,6 +36,11 @@
 #include "bondinv.h"
 #include "stan.h"
 #include "gbi_extension.h"
+#ifndef __sgi
+/* GCC: called before they are defined; IDO accepted the implicit declaration. */
+s32 get_ammo_type_for_weapon(ITEM_IDS weapon);
+s32 check_cur_player_ammo_amount_in_inventory(AMMOTYPE type);
+#endif
 
 
 #ifdef REFRESH_PAL
@@ -5849,7 +5854,11 @@ Gfx *microcode_generation_ammo_related(Gfx *gdl, struct sImageTableEntry *tconfi
  */
 Gfx *set_rgba_redirect_generate_microcode(Gfx *gdl, sImageTableEntry *tconfig, f32 x, f32 y, f32 arg4, s32 arg5, f32 arg6, s32 arg7)
 {
+#ifdef TARGET_3DS
+    return microcode_generation_ammo_related(gdl, tconfig, x, y, arg4, arg5, arg6, arg7, 0xff, 0xff, 0xff, 0xff);
+#else
     microcode_generation_ammo_related(gdl, tconfig, x, y, arg4, arg5, arg6, arg7, 0xff, 0xff, 0xff, 0xff);
+#endif
 }
 
 

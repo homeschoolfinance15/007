@@ -38,5 +38,11 @@ void initModelHitEntryFreeList(void)
         entries[i].prev = &entries[i - 1];
     }
 
+#ifdef TARGET_3DS
+    /* 3DS port: the pool is one real array (objecthandler.c), not a run of
+       BSS labels that only line up in the N64 build. */
+    ((ModelHitEntry *)g_ModelHitEntries)[MODELHITENTRIES_LEN - 1].prev = &entries[MODELHITENTRIES_LEN - 2];
+#else
     ((ModelHitEntry *)g_ModelHitEntries)[MODELHITENTRIES_LEN - 1].prev = (ModelHitEntry *)g_ModelHitEntriesPenultimate;
+#endif
 }
